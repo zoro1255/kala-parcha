@@ -43,7 +43,8 @@ On-screen glyphs swap automatically when a gamepad sends input. Browsers only ex
 - **Persistence:** Progress auto-saves to `localStorage` under `kala_parcha_save_v1`. Use **Reset Save** (double-confirm) in the Pause menu to start over.
 
 ## Live Demo
-- **Cloudflare Workers:** https://kala-parcha.zoro78982.workers.dev/
+- **Cloudflare Pages:** https://kala-parcha.pages.dev/
+- **GitHub Pages:** https://zoro1255.github.io/kala-parcha/
 
 ## Areas, Puzzles & Bosses
 1. **Sunken Bazaar** (Hub): Chai Tapri #04, 3-generation Chai-wala lineage, **Jugaad Engineer** (8-node skill tree + 3 Totka slots), **Gossip Auntie**, **Rangoli Lock** (3-round directional dot puzzle → **Kalava Thread**).
