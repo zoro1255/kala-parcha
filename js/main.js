@@ -1042,7 +1042,7 @@ window.KP = window.KP || {};
       var ctx = this.ctx;
       if (ctx) {
         ctx.setTransform(this.canvas.width / KP.W, 0, 0, this.canvas.height / KP.H, 0, 0);
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
       }
       var alpha = KP.clamp(this.acc / KP.FIXED_DT, 0, 1);
       var pal = KP.getPalette(this.room.area, this.save.age);
@@ -1102,51 +1102,68 @@ window.KP = window.KP || {};
       KP.sprites.drawPlayer(ctx, this.player, this.time);
       this.player.x = origPx; this.player.y = origPy;
 
-      // Projectiles
+      // Projectiles (hand-inked silhouettes instead of plain rectangles!)
       for (var pr = 0; pr < this.projectiles.length; pr++) {
         var proj = this.projectiles[pr];
-        ctx.fillStyle = proj.unparryable ? '#ff2436' : (proj.fromEnemy ? '#ffd46b' : '#75fff2');
-        ctx.fillRect(Math.round(proj.x), Math.round(proj.y), proj.w, proj.h);
+        ctx.save();
+        ctx.translate(Math.round(proj.x + proj.w / 2), Math.round(proj.y + proj.h / 2));
+        ctx.strokeStyle = KP.PAL.INK;
+        ctx.lineWidth = 1.6;
         if (proj.kind === 'chappal') {
-          ctx.fillStyle = '#8c3b1b';
-          ctx.fillRect(Math.round(proj.x + 3), Math.round(proj.y), 3, proj.h);
+          ctx.rotate(this.time * 12);
+          ctx.fillStyle = proj.fromEnemy ? KP.PAL.RUST : KP.PAL.BRASS_LT;
+          ctx.beginPath(); ctx.ellipse(0, 0, 8, 3.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = KP.PAL.PAPER; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(-2, -3); ctx.lineTo(3, 0); ctx.lineTo(-2, 3); ctx.stroke();
+        } else if (proj.kind === 'feather') {
+          ctx.fillStyle = proj.fromEnemy ? '#281e24' : KP.PAL.PAPER;
+          ctx.beginPath(); ctx.ellipse(0, 0, 9, 3, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (proj.kind === 'shock') {
+          ctx.fillStyle = KP.PAL.VERM;
+          ctx.beginPath(); ctx.moveTo(-12, 12); ctx.quadraticCurveTo(0, -18, 12, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else {
+          ctx.fillStyle = proj.fromEnemy ? KP.PAL.BRASS : KP.PAL.PAPER;
+          ctx.fillRect(-proj.w / 2, -proj.h / 2, proj.w, proj.h); ctx.strokeRect(-proj.w / 2, -proj.h / 2, proj.w, proj.h);
         }
+        ctx.restore();
       }
 
-      // Particles (blood, sparks, gibs)
+      // Ink/blood droplets & gibs
       for (var k = 0; k < this.particles.length; k++) {
         var pt = this.particles[k];
         ctx.fillStyle = pt.color;
-        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+        ctx.beginPath();
+        ctx.arc(Math.round(pt.x), Math.round(pt.y), Math.max(1.2, pt.size * 0.6), 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Giant red rubber-stamp detonation decals (backed by real itch.io scanned ink wash!)
+      // Giant crimson rubber-stamp detonation decals (backed by real itch.io scanned ink wash!)
       for (var s = 0; s < this.stamps.length; s++) {
         var st = this.stamps[s];
         var sAlpha = KP.clamp(st.life / st.maxLife * 1.4, 0, 1);
-        if (KP.anim) KP.anim.drawInkMark(ctx, st.x, st.y, 92, -0.25, sAlpha * 0.6);
+        if (KP.anim) KP.anim.drawInkMark(ctx, st.x, st.y, 92, -0.25, sAlpha * 0.68);
         ctx.save();
         ctx.globalAlpha = sAlpha;
         ctx.translate(Math.round(st.x), Math.round(st.y));
         ctx.rotate(-0.18);
-        ctx.strokeStyle = '#ff2436';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(-42, -14, 84, 28);
-        ctx.fillStyle = '#ffe59c';
-        ctx.font = 'bold 12px "Courier New", monospace';
+        ctx.strokeStyle = KP.PAL.VERM;
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(-44, -14, 88, 28);
+        ctx.fillStyle = KP.PAL.PAPER;
+        ctx.font = 'bold 12px Georgia, serif';
         ctx.textAlign = 'center';
         ctx.fillText(st.text, 0, 4);
         ctx.restore();
       }
 
-      // Comic onomatopoeia popups ("THAK!", "TING!", "DHISHUM!")
+      // Hand-printed comic onomatopoeia popups ("THAK!", "TING!", "DHISHUM!")
       for (var j = 0; j < this.popups.length; j++) {
         var pop = this.popups[j];
         ctx.save();
         ctx.globalAlpha = KP.clamp(pop.life / pop.maxLife * 1.5, 0, 1);
-        ctx.font = 'bold ' + Math.round(10 * pop.scale) + 'px "Courier New", monospace';
+        ctx.font = 'bold ' + Math.round(10.5 * pop.scale) + 'px Georgia, serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#12080a';
+        ctx.fillStyle = KP.PAL.INK;
         ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
         ctx.fillStyle = pop.color;
         ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));

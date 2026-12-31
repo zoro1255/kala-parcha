@@ -1,146 +1,177 @@
-/* KALA PARCHA - Room rendering, parallax backgrounds, decade props & puzzles */
+/* KALA PARCHA - Unified Kalighat-ink & woodblock handbill room/background renderer */
 window.KP = window.KP || {};
 
 (function (KP) {
   'use strict';
 
-  function r(ctx, x, y, w, h, c) {
-    ctx.fillStyle = c;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  }
-
   var World = {
-    drawBackground: function (ctx, room, camX, t, age, pal) {
-      // Sky gradient (banded pixel look)
-      var bands = 12;
-      for (var i = 0; i < bands; i++) {
-        var frac = i / (bands - 1);
-        var col = KP.mixColor(pal.skyTop, pal.skyBot, frac);
-        r(ctx, 0, i * 26, KP.W, 27, col);
-      }
+    drawBackground: function (ctx, room, camX, t, age, pal, moonXOverride) {
+      var INK = KP.PAL.INK;
+      var PAPER = KP.PAL.PAPER;
+      var VERM = KP.PAL.VERM;
 
-      // Giant cracked moon / red audit seal in sky
-      var mx = 490 - camX * 0.05;
-      var my = 68;
-      ctx.fillStyle = age >= 100 ? '#ff3344' : KP.mixColor('#ffe2a8', '#e87a5b', KP.clamp(age / 100, 0, 1));
-      ctx.beginPath();
-      ctx.arc(mx, my, age >= 100 ? 34 : 26, 0, Math.PI * 2);
-      ctx.fill();
-      // Craters / ink smudge on moon
-      ctx.fillStyle = pal.skyTop;
-      ctx.beginPath();
-      ctx.arc(mx + 8, my - 4, age >= 100 ? 18 : 22, 0, Math.PI * 2);
-      ctx.fill();
+      // Soft painted sky wash (no harsh digital stripes)
+      var sky = ctx.createLinearGradient(0, 0, 0, 300);
+      sky.addColorStop(0, pal.skyTop);
+      sky.addColorStop(0.68, pal.skyBot);
+      sky.addColorStop(1, pal.haze);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, KP.W, 300);
 
-      // Far parallax silhouettes (temples, flyover pillars, domes, water towers)
+      // Hand-inked crescent moon / red audit seal (cutout matched to sky gradient!)
+      var mx = moonXOverride !== undefined ? moonXOverride : (328 - camX * 0.05);
+      var my = moonXOverride !== undefined ? 58 : 74;
+      var skyAtMoon = KP.mixColor(pal.skyTop, pal.skyBot, KP.clamp((my / 300) / 0.68, 0, 1));
+      ctx.save();
+      ctx.fillStyle = age >= 100 ? VERM : KP.mixColor(PAPER, '#d98462', KP.clamp(age / 100, 0, 1));
+      ctx.beginPath(); ctx.arc(mx, my, age >= 100 ? 32 : 25, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = skyAtMoon;
+      ctx.beginPath(); ctx.arc(mx + 9, my - 5, age >= 100 ? 17 : 21, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      // Far parallax hand-drawn silhouettes (varying irregular domes, cracked towers, chhatris)
       var rng = KP.makeRng(room.area === 'sarkari' ? 202 : (room.area === 'stepwell' ? 303 : (room.area === 'roof' ? 404 : 101)));
-      var farOff = -(camX * 0.18) % 160;
-      for (var f = -1; f < 6; f++) {
-        var fx = Math.round(farOff + f * 160);
-        var h = 95 + Math.floor(rng() * 65);
-        r(ctx, fx, 300 - h, 52, h, pal.far);
-        // Distinct dome / water tank / sarkari brutalist block
+      var farOff = -(camX * 0.16) % 190;
+      ctx.fillStyle = pal.far;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.2;
+      for (var f = -1; f < 5; f++) {
+        var fx = Math.round(farOff + f * 190);
+        var h = 92 + Math.floor(rng() * 58);
+        var w = 58 + Math.floor(rng() * 34);
+        ctx.beginPath();
+        KP.ink.wobbleLine(ctx, fx, 300, fx + 2, 300 - h, 500 + f * 7, 1.5);
+        ctx.lineTo(fx + w, 300 - h + (rng() - 0.5) * 10);
+        ctx.lineTo(fx + w + 4, 300);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+
         if (room.area === 'sarkari') {
-          r(ctx, fx + 8, 300 - h - 22, 36, 22, pal.far);
-          for (var wy = 300 - h + 12; wy < 280; wy += 16) {
-            r(ctx, fx + 10, wy, 6, 8, pal.haze);
-            r(ctx, fx + 24, wy, 6, 8, (wy + f) % 32 === 0 ? pal.lamp : pal.haze);
-          }
-        } else if (room.area === 'stepwell') {
-          // Inverted stepped geometry
-          r(ctx, fx - 12, 120, 76, 18, pal.far);
-          r(ctx, fx + 4, 138, 44, 18, pal.far);
-          r(ctx, fx + 16, 156, 20, 144, pal.far);
-        } else if (room.area === 'roof') {
-          // Cracked railway bridge arches
-          r(ctx, fx, 300 - h - 18, 90, 18, pal.far);
-          r(ctx, fx + 12, 300 - h, 14, h, pal.far);
-          r(ctx, fx + 64, 300 - h, 14, h, pal.far);
-        } else {
-          // Bazaar domes + tangled wire poles
-          ctx.fillStyle = pal.far;
           ctx.beginPath();
-          ctx.arc(fx + 26, 300 - h, 24, Math.PI, 0);
-          ctx.fill();
-          r(ctx, fx + 24, 300 - h - 34, 4, 12, pal.far);
-          r(ctx, fx + 96, 160, 4, 140, pal.far);
-          r(ctx, fx + 82, 174, 32, 3, pal.far);
+          ctx.moveTo(fx + 10, 300 - h); ctx.lineTo(fx + 10, 300 - h - 18); ctx.lineTo(fx + w - 12, 300 - h - 14); ctx.lineTo(fx + w - 10, 300 - h);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (room.area === 'stepwell') {
+          ctx.beginPath();
+          ctx.moveTo(fx - 10, 128); ctx.lineTo(fx + 74, 134); ctx.lineTo(fx + 52, 166); ctx.lineTo(fx + 12, 162); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (room.area === 'roof') {
+          // Cracked railway bridge viaduct arches
+          ctx.fillStyle = pal.far;
+          ctx.fillRect(fx, 300 - h - 16, 108, 16);
+          ctx.fillStyle = pal.skyBot;
+          ctx.beginPath(); ctx.arc(fx + 54, 300 - h, 26, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = pal.far;
+        } else {
+          // Irregular onion/chhatri dome + spire
+          ctx.beginPath();
+          ctx.moveTo(fx + 6, 300 - h);
+          ctx.quadraticCurveTo(fx + w * 0.5, 300 - h - 42, fx + w - 6, 300 - h);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(fx + w * 0.5, 300 - h - 30); ctx.lineTo(fx + w * 0.5, 300 - h - 44); ctx.stroke();
         }
       }
 
-      // Mid parallax architecture + tangled cables
-      var midOff = -(camX * 0.4) % 220;
-      for (var m = -1; m < 5; m++) {
-        var bx = Math.round(midOff + m * 220);
-        r(ctx, bx, 188, 120, 112, pal.mid);
-        r(ctx, bx + 135, 214, 70, 86, pal.mid);
-        // Glowing warm windows
-        var winCol = age >= 100 ? '#ff4444' : pal.lamp;
-        for (var wx = bx + 14; wx < bx + 100; wx += 26) {
-          r(ctx, wx, 204, 12, 16, (m + wx) % 3 === 0 ? pal.tileDark : winCol);
+      // Midground painted buildings + hand-drawn cracked plaster + irregular shuttered windows
+      var midRng = KP.makeRng(88);
+      var midOff = -(camX * 0.36) % 240;
+      for (var m = -1; m < 4; m++) {
+        var bx = Math.round(midOff + m * 240);
+        var bw = 132 + Math.floor(midRng() * 20);
+        var by = 180 + Math.floor(midRng() * 20);
+        ctx.fillStyle = pal.mid;
+        KP.ink.wobbleRectPath(ctx, bx, by, bw, 300 - by, 90 + m * 11, 1.8);
+        ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+        KP.ink.hatch(ctx, bx + 4, by + 6, 26, 300 - by - 8, 7, INK, 0.22);
+
+        // Irregular hand-inked arched windows (some lit, some boarded up!)
+        var winCol = age >= 100 ? VERM : pal.lamp;
+        for (var k = 0; k < 3; k++) {
+          var wx = bx + 18 + k * 36 + Math.floor((midRng() - 0.5) * 6);
+          var wy = by + 22 + (k % 2) * 8;
+          ctx.fillStyle = midRng() > 0.45 ? winCol : pal.tileDark;
+          ctx.beginPath();
+          ctx.moveTo(wx, wy + 18); ctx.lineTo(wx, wy + 6);
+          ctx.quadraticCurveTo(wx + 6, wy - 2, wx + 12, wy + 6);
+          ctx.lineTo(wx + 12, wy + 18); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
         }
-        // Overhead powerlines sagging more with age
-        ctx.strokeStyle = pal.tileDark;
-        ctx.lineWidth = 1;
+
+        // Sagging tangled catenary powerlines
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(bx + 120, 188);
-        ctx.quadraticCurveTo(bx + 170, 204 + age * 0.14, bx + 220, 188);
+        ctx.moveTo(bx + bw, by + 4);
+        ctx.quadraticCurveTo(bx + bw + 52, by + 26 + age * 0.14, bx + 240, by + 10);
         ctx.stroke();
       }
 
-      // Subtle atmospheric dust/ash particles across decades
-      var count = age >= 100 ? 34 : (age >= 30 ? 18 : 8);
+      // Subtle drifting ash/paper dust flecks
+      var count = age >= 100 ? 28 : (age >= 30 ? 14 : 7);
       for (var p = 0; p < count; p++) {
-        var px = ((p * 97 + t * (age >= 100 ? 32 : 12)) % KP.W);
-        var py = ((p * 53 + t * (age >= 100 ? 22 : 9)) % 296);
-        r(ctx, px, py, age >= 100 ? 3 : 2, 2, age >= 100 ? 'rgba(255,95,75,0.65)' : 'rgba(255,232,188,0.28)');
+        var px = ((p * 97 + t * (age >= 100 ? 30 : 11)) % KP.W);
+        var py = ((p * 53 + t * (age >= 100 ? 20 : 8)) % 296);
+        ctx.fillStyle = age >= 100 ? 'rgba(200,40,43,0.6)' : 'rgba(239,226,198,0.28)';
+        ctx.fillRect(Math.round(px), Math.round(py), age >= 100 ? 3 : 2, 2);
       }
 
-      // Low horizon haze band + subtle handbill paper texture (loads itch.io paper.png/jpg if present!)
-      ctx.fillStyle = pal.haze;
-      ctx.globalAlpha = 0.22;
-      ctx.fillRect(0, 240, KP.W, 60);
-      ctx.globalAlpha = 1;
-      if (KP.anim) KP.anim.drawPaperGrain(ctx, KP.W, KP.H, age >= 100 ? 0.16 : 0.08);
+      // Real itch.io cotton-rag paper texture pass over background!
+      if (KP.anim) KP.anim.drawPaperGrain(ctx, KP.W, KP.H, age >= 100 ? 0.16 : 0.09);
     },
 
     drawRoom: function (ctx, room, camX, t, save, pal, game) {
       var age = save.age;
+      var INK = KP.PAL.INK;
+      var PAPER = KP.PAL.PAPER;
+      var VERM = KP.PAL.VERM;
+      var BRASS = KP.PAL.BRASS;
+
       ctx.save();
       ctx.translate(-Math.round(camX), 0);
 
-      // Decorative room props behind actors
+      // Decorative room props
       if (room.props) {
         for (var i = 0; i < room.props.length; i++) {
           var pr = room.props[i];
           if (pr.kind === 'banner') {
-            r(ctx, pr.x - 56, pr.y, 112, 18, '#1e1312');
-            r(ctx, pr.x - 54, pr.y + 2, 108, 14, age >= 60 ? '#4a2924' : '#7a2520');
-            ctx.fillStyle = '#ffe082';
-            ctx.font = 'bold 8px "Courier New", monospace';
+            ctx.save();
+            ctx.translate(pr.x, pr.y + 9);
+            ctx.rotate(-0.02);
+            ctx.fillStyle = age >= 60 ? '#4a2924' : '#7a2520';
+            KP.ink.wobbleRectPath(ctx, -60, -10, 120, 20, 200 + i, 1.1);
+            ctx.fill();
+            ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = BRASS; ctx.lineWidth = 0.8; ctx.strokeRect(-56, -7, 112, 14);
+            ctx.fillStyle = PAPER;
+            ctx.font = 'bold 8.5px Georgia, serif';
             ctx.textAlign = 'center';
-            ctx.fillText(pr.text, pr.x, pr.y + 12);
+            ctx.fillText(pr.text, 0, 3);
+            ctx.restore();
           } else if (pr.kind === 'puddle') {
-            r(ctx, pr.x, pr.y, pr.w, 4, pr.dried ? '#6e5842' : '#3a7c87');
+            ctx.fillStyle = pr.dried ? '#6e5842' : '#2f5f66';
+            ctx.beginPath(); ctx.ellipse(pr.x + pr.w / 2, pr.y + 1, pr.w / 2, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
             if (pr.dried) {
-              // Dried crack lines showing decade passage
-              r(ctx, pr.x + 12, pr.y, 2, 4, '#241a13');
-              r(ctx, pr.x + 44, pr.y, 2, 4, '#241a13');
+              ctx.beginPath(); KP.ink.wobbleLine(ctx, pr.x + 14, pr.y, pr.x + 68, pr.y + 2, 19, 1.5); ctx.stroke();
             }
           } else if (pr.kind === 'pillar') {
+            ctx.fillStyle = pal.mid;
             if (!pr.broken) {
-              r(ctx, pr.x, pr.y, 24, 190, pal.mid);
-              r(ctx, pr.x + 3, pr.y, 4, 190, pal.tileTop);
+              KP.ink.wobbleRectPath(ctx, pr.x, pr.y, 24, 184, 55, 1.4);
+              ctx.fill();
+              ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+              KP.ink.hatch(ctx, pr.x + 14, pr.y + 6, 8, 172, 6, INK, 0.28);
             } else {
-              // Crumbling base stub (bridge fell into reachable ledge at y=162!)
-              r(ctx, pr.x, 174, 24, 126, pal.mid);
-              r(ctx, pr.x + 6, 162, 18, 14, pal.tile);
+              ctx.beginPath();
+              ctx.moveTo(pr.x, 300); ctx.lineTo(pr.x + 2, 178); ctx.lineTo(pr.x + 10, 166);
+              ctx.lineTo(pr.x + 24, 174); ctx.lineTo(pr.x + 26, 300); ctx.closePath();
+              ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
             }
           } else if (pr.kind === 'file_stack') {
             for (var fy = 0; fy < pr.h; fy += 8) {
-              var col = (fy / 8) % 2 === 0 ? '#cfc39e' : '#a89970';
-              r(ctx, pr.x - 18 + Math.sin(fy) * 2, pr.y - fy - 7, 36, 7, col);
-              r(ctx, pr.x - 18, pr.y - fy - 7, 36, 1, '#5e5034');
+              ctx.fillStyle = (fy / 8) % 2 === 0 ? KP.PAL.KHADI : KP.PAL.OCHRE;
+              var ox = Math.sin(fy * 0.4) * 2.5;
+              KP.ink.wobbleRectPath(ctx, pr.x - 18 + ox, pr.y - fy - 8, 36, 8, 300 + fy, 0.7);
+              ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
             }
           }
         }
@@ -151,36 +182,53 @@ window.KP = window.KP || {};
         KP.sprites.drawChaiTapri(ctx, room.tapri.x, room.tapri.y, t, age, pal, room.area);
       }
 
-      // Baoli stepwell water (drains with puzzle or decades!)
+      // Baoli stepwell water (painterly ink ripples)
       if (typeof room.waterY === 'number' && room.waterY < 298) {
-        ctx.fillStyle = age >= 50 ? 'rgba(65, 112, 96, 0.55)' : 'rgba(38, 134, 150, 0.55)';
+        ctx.fillStyle = age >= 50 ? 'rgba(65, 92, 78, 0.56)' : 'rgba(38, 92, 102, 0.58)';
         ctx.fillRect(160, room.waterY, 420, 300 - room.waterY);
-        ctx.fillStyle = '#9cf2eb';
-        for (var wx = 164; wx < 576; wx += 18) {
-          r(ctx, wx + Math.sin(t * 3 + wx * 0.1) * 3, room.waterY, 10, 2, '#9cf2eb');
+        ctx.strokeStyle = 'rgba(239, 226, 198, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (var wx = 160; wx <= 580; wx += 14) {
+          var wy = room.waterY + Math.sin(t * 2.6 + wx * 0.08) * 1.5;
+          if (wx === 160) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
         }
+        ctx.stroke();
       }
 
-      // Solids / platforms
+      // Hand-inked wooden/stone platforms with diagonal timber braces!
       for (var s = 0; s < room.solids.length; s++) {
         var so = room.solids[s];
-        r(ctx, so.x, so.y, so.w, so.h, pal.tileDark);
-        r(ctx, so.x, so.y, so.w, so.h - 3, pal.tile);
-        r(ctx, so.x, so.y, so.w, 4, pal.tileTop);
-        // Brick joints
-        for (var bx = so.x + 8; bx < so.x + so.w; bx += 22) {
-          r(ctx, bx, so.y + 4, 2, Math.min(so.h - 4, 12), pal.tileDark);
+        ctx.fillStyle = pal.tileDark;
+        KP.ink.wobbleRectPath(ctx, so.x, so.y, so.w, so.h, 700 + s * 13, so.y >= 295 ? 0.8 : 1.0);
+        ctx.fill();
+        ctx.fillStyle = pal.tile;
+        ctx.fillRect(so.x, so.y, so.w, Math.max(4, so.h - 3));
+        ctx.fillStyle = pal.tileTop;
+        ctx.fillRect(so.x, so.y, so.w, 3.5);
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+        KP.ink.wobbleRectPath(ctx, so.x, so.y, so.w, so.h, 700 + s * 13, so.y >= 295 ? 0.8 : 1.0);
+        ctx.stroke();
+        KP.ink.hatch(ctx, so.x + 2, so.y + 5, so.w - 4, Math.min(so.h - 6, 16), 10, INK, 0.25);
+
+        // Diagonal wooden support braces on elevated catwalks
+        if (so.y < 290 && so.w >= 60) {
+          ctx.strokeStyle = '#3b2419'; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(so.x + 10, so.y + so.h); ctx.lineTo(so.x + 2, so.y + so.h + 12);
+          ctx.moveTo(so.x + so.w - 10, so.y + so.h); ctx.lineTo(so.x + so.w - 2, so.y + so.h + 12);
+          ctx.stroke();
         }
-        // Subtle label on decade-shifted bridges
         if (so.label) {
-          ctx.fillStyle = '#ffe082';
-          ctx.font = 'bold 7px "Courier New", monospace';
+          ctx.fillStyle = PAPER;
+          ctx.font = 'bold 7.5px Georgia, serif';
           ctx.textAlign = 'center';
-          ctx.fillText(so.label, so.x + so.w / 2, so.y - 3);
+          ctx.fillText(so.label, so.x + so.w / 2, so.y - 4);
         }
       }
 
-      // Doors / portals
+      // Doors / arched hand-drawn portals
       for (var d = 0; d < room.doors.length; d++) {
         var dr = room.doors[d];
         var locked = dr.locked;
@@ -190,163 +238,148 @@ window.KP = window.KP || {};
             if (!save.bossesDefeated[dr.reqBosses[rb]]) locked = true;
           }
         }
+        ctx.save();
+        ctx.fillStyle = locked ? '#3b2420' : '#4a3122';
+        // Arched wooden doorway silhouette (no plain box!)
+        ctx.beginPath();
+        ctx.moveTo(dr.x - 3, dr.y + dr.h); ctx.lineTo(dr.x - 3, dr.y + 18);
+        ctx.quadraticCurveTo(dr.x + dr.w / 2, dr.y - 10, dr.x + dr.w + 3, dr.y + 18);
+        ctx.lineTo(dr.x + dr.w + 3, dr.y + dr.h); ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
+
+        ctx.fillStyle = locked ? '#1c1212' : '#121d1d';
+        ctx.beginPath();
+        ctx.moveTo(dr.x + 4, dr.y + dr.h); ctx.lineTo(dr.x + 4, dr.y + 20);
+        ctx.quadraticCurveTo(dr.x + dr.w / 2, dr.y - 2, dr.x + dr.w - 4, dr.y + 20);
+        ctx.lineTo(dr.x + dr.w - 4, dr.y + dr.h); ctx.closePath();
+        ctx.fill();
+
         if (dr.sarkariDoor) {
-          // Giant iconic Sarkari Door! 3 states across decades
-          r(ctx, dr.x - 4, dr.y - 6, dr.w + 8, dr.h + 6, '#1a120f');
-          r(ctx, dr.x, dr.y, dr.w, dr.h, locked ? '#4a3d2b' : '#6e4e2a');
-          r(ctx, dr.x + 4, dr.y + 4, dr.w - 8, dr.h - 8, locked ? '#2b241d' : '#1b3629');
-          // Rubber stamp mark
           ctx.save();
-          ctx.translate(dr.x + dr.w / 2, dr.y + 30);
-          ctx.rotate(-0.18);
-          ctx.strokeStyle = locked ? '#d98a3b' : '#42f59e';
+          ctx.translate(dr.x + dr.w / 2, dr.y + 34);
+          ctx.rotate(-0.14);
+          ctx.strokeStyle = locked ? BRASS : '#54c788';
           ctx.lineWidth = 2;
-          ctx.strokeRect(-22, -10, 44, 20);
-          ctx.fillStyle = locked ? '#ffd46b' : '#7dffc0';
-          ctx.font = 'bold 7px "Courier New", monospace';
+          ctx.strokeRect(-22, -9, 44, 18);
+          ctx.fillStyle = locked ? PAPER : '#9cf0bd';
+          ctx.font = 'bold 6.5px Georgia, serif';
           ctx.textAlign = 'center';
-          ctx.fillText(age >= 60 ? 'EXPIRED!' : (locked ? '30 YR WAIT' : 'APPROVED'), 0, 3);
+          ctx.fillText(age >= 60 ? 'EXPIRED!' : (locked ? '30 YR WAIT' : 'APPROVED'), 0, 2.5);
           ctx.restore();
         } else {
-          r(ctx, dr.x - 3, dr.y - 4, dr.w + 6, dr.h + 4, '#140c0b');
-          r(ctx, dr.x, dr.y, dr.w, dr.h, locked ? '#3b2424' : '#3d2a20');
-          r(ctx, dr.x + 4, dr.y + 4, dr.w - 8, dr.h - 4, locked ? '#1a0c0e' : '#0f1c1d');
-          // Glowing seal dot
-          r(ctx, dr.x + dr.w / 2 - 3, dr.y + 10, 6, 6, locked ? '#ff3344' : '#6bf7ea');
+          // Wax seal dot on arch keystone
+          ctx.fillStyle = locked ? VERM : BRASS;
+          ctx.beginPath(); ctx.arc(dr.x + dr.w / 2, dr.y + 12, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
         }
-        ctx.fillStyle = locked ? '#ff8b8b' : '#ffe082';
-        ctx.font = 'bold 8px "Courier New", monospace';
+        ctx.restore();
+
+        ctx.fillStyle = locked ? '#e8958a' : PAPER;
+        ctx.font = 'bold 8px Georgia, serif';
         ctx.textAlign = 'center';
         ctx.fillText(dr.label, dr.x + dr.w / 2, dr.y - 10);
       }
 
-      // Yaksha Arena Gate Bell
+      // Yaksha brass Gate Bell
       if (room.bell) {
         var ringOff = game.bellTimer > 0 ? Math.sin(t * 50) * 6 : 0;
-        r(ctx, room.bell.x - 1, 0, 2, room.bell.y - 18, '#2b201c');
+        ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(room.bell.x, 0); ctx.lineTo(room.bell.x, room.bell.y - 18); ctx.stroke();
         ctx.save();
         ctx.translate(room.bell.x, room.bell.y - 18);
         ctx.rotate(ringOff * 0.06);
-        r(ctx, -12, 0, 24, 18, '#d99e32');
-        r(ctx, -15, 16, 30, 5, '#ffd46b');
-        r(ctx, -3, 20, 6, 6, '#7a4d18');
+        ctx.fillStyle = BRASS;
+        ctx.beginPath();
+        ctx.moveTo(-8, 0); ctx.quadraticCurveTo(0, -4, 8, 0);
+        ctx.lineTo(15, 20); ctx.lineTo(-15, 20); ctx.closePath();
+        ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#5c3c16'; ctx.beginPath(); ctx.arc(0, 22, 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        ctx.fillStyle = '#ffe082';
-        ctx.font = 'bold 7px "Courier New", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('RING [J/E]', room.bell.x, room.bell.y + 22);
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillText('RING [J/E]', room.bell.x, room.bell.y + 20);
       }
 
       // Rangoli lock shrine
       if (room.puzzle && room.puzzle.kind === 'rangoli') {
-        var px = room.puzzle.x;
-        var py = room.puzzle.y;
-        r(ctx, px - 18, py - 18, 36, 18, save.puzzles.rangoliSolved ? '#225943' : '#4a2135');
-        ctx.strokeStyle = save.puzzles.rangoliSolved ? '#75ffd1' : '#ffd46b';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(px, py - 16);
-        ctx.lineTo(px + 14, py - 9);
-        ctx.lineTo(px, py - 2);
-        ctx.lineTo(px - 14, py - 9);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.fillStyle = '#ffe082';
-        ctx.font = 'bold 7px "Courier New", monospace';
-        ctx.textAlign = 'center';
+        var px = room.puzzle.x, py = room.puzzle.y;
+        ctx.fillStyle = save.puzzles.rangoliSolved ? '#224a38' : '#4a2126';
+        KP.ink.wobbleRectPath(ctx, px - 18, py - 18, 36, 18, 412, 1); ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.strokeStyle = save.puzzles.rangoliSolved ? '#85dbad' : BRASS; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(px, py - 15); ctx.lineTo(px + 13, py - 9); ctx.lineTo(px, py - 3); ctx.lineTo(px - 13, py - 9); ctx.closePath(); ctx.stroke();
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
         ctx.fillText(save.puzzles.rangoliSolved ? 'RANGOLI OK' : 'RANGOLI [E]', px, py - 24);
       }
 
       // Sarkari Audit Time-Skip Lever
       if (room.puzzle && room.puzzle.kind === 'sarkari_lever') {
-        var lx = room.puzzle.x;
-        var ly = room.puzzle.y;
+        var lx = room.puzzle.x, ly = room.puzzle.y;
         var pulled = save.puzzles.sarkariLeverUsed || save.age >= 30;
-        r(ctx, lx - 10, ly - 8, 20, 8, '#3b2e26');
-        r(ctx, lx - 2, ly - 24, 4, 18, '#c2bfb4');
-        r(ctx, pulled ? lx + 6 : lx - 10, ly - 28, 8, 8, pulled ? '#42f59e' : '#ff3344');
-        ctx.fillStyle = '#ffe082';
-        ctx.font = 'bold 7px "Courier New", monospace';
-        ctx.textAlign = 'center';
+        ctx.fillStyle = '#3b2e26'; ctx.fillRect(lx - 10, ly - 8, 20, 8);
+        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(lx - 10, ly - 8, 20, 8);
+        ctx.strokeStyle = KP.PAL.KHADI; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(lx, ly - 8); ctx.lineTo(pulled ? lx + 10 : lx - 10, ly - 24); ctx.stroke();
+        ctx.fillStyle = pulled ? '#54c788' : VERM;
+        ctx.beginPath(); ctx.arc(pulled ? lx + 10 : lx - 10, ly - 24, 5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
         ctx.fillText(pulled ? 'BACKDATED' : 'TIME LEVER [E]', lx, ly - 33);
       }
 
-      // Baoli valves
+      // Baoli brass sluice valves
       if (room.baoliValves) {
         for (var v = 0; v < room.baoliValves.length; v++) {
           var bv = room.baoliValves[v];
           var pressed = save.puzzles.baoliOrder.indexOf(bv.id) >= 0 || save.puzzles.baoliSolved;
-          r(ctx, bv.x - 10, bv.y - 22, 20, 22, '#2e4042');
-          ctx.strokeStyle = pressed ? '#6bf7ea' : '#f2a93b';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(bv.x, bv.y - 12, 8, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = '#ffe082';
-          ctx.font = 'bold 7px "Courier New", monospace';
-          ctx.textAlign = 'center';
+          ctx.fillStyle = '#2e4042'; ctx.fillRect(bv.x - 10, bv.y - 22, 20, 22);
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.strokeRect(bv.x - 10, bv.y - 22, 20, 22);
+          ctx.strokeStyle = pressed ? '#85dbad' : BRASS; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(bv.x, bv.y - 12, 7.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = PAPER; ctx.font = 'bold 7px Georgia, serif'; ctx.textAlign = 'center';
           ctx.fillText(bv.label + ' [E]', bv.x, bv.y - 26);
         }
       }
 
-      // Diya Mirrors (4 lamps, align all angles to 0!)
+      // Diya Brass Oil Mirrors
       if (room.diyaMirrors) {
         var angles = save.puzzles.diyaAngles || [0, 1, 2, 1];
-        // Target beam visualization
         var litCount = 0;
         for (var dm = 0; dm < room.diyaMirrors.length; dm++) {
           var m = room.diyaMirrors[dm];
           var ok = angles[dm] === 0;
           if (ok) litCount++;
-          // Pedestal
-          r(ctx, m.x - 8, m.y - 18, 16, 18, '#4a3525');
-          // Brass mirror tilted by state
-          ctx.save();
-          ctx.translate(m.x, m.y - 26);
-          ctx.rotate(angles[dm] * (Math.PI / 4));
-          r(ctx, -10, -3, 20, 6, '#d99e32');
-          r(ctx, -8, -1, 16, 2, '#fff5cc');
+          ctx.fillStyle = '#4a3525'; ctx.fillRect(m.x - 8, m.y - 18, 16, 18);
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.strokeRect(m.x - 8, m.y - 18, 16, 18);
+          ctx.save(); ctx.translate(m.x, m.y - 26); ctx.rotate(angles[dm] * (Math.PI / 4));
+          ctx.fillStyle = BRASS; ctx.fillRect(-10, -3, 20, 6); ctx.strokeRect(-10, -3, 20, 6);
           ctx.restore();
-          // Flame glow if aligned
           if (ok || save.puzzles.diyaSolved) {
-            ctx.fillStyle = 'rgba(255, 212, 107, 0.5)';
-            ctx.beginPath();
-            ctx.arc(m.x, m.y - 34, 9 + Math.sin(t * 14 + dm) * 2, 0, Math.PI * 2);
-            ctx.fill();
-            r(ctx, m.x - 2, m.y - 38, 4, 8, '#fff2ad');
+            ctx.fillStyle = '#fff0b8';
+            ctx.beginPath(); ctx.moveTo(m.x, m.y - 42 + Math.sin(t * 14 + dm)); ctx.quadraticCurveTo(m.x + 4, m.y - 34, m.x, m.y - 30); ctx.quadraticCurveTo(m.x - 4, m.y - 34, m.x, m.y - 42); ctx.fill();
           }
-          ctx.fillStyle = ok ? '#75ffd1' : '#ffd46b';
-          ctx.font = 'bold 7px "Courier New", monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(ok ? 'LIT' : 'TURN [E]', m.x, m.y - 45);
+          ctx.fillStyle = ok ? '#9cf0bd' : PAPER; ctx.font = 'bold 7px Georgia, serif'; ctx.textAlign = 'center';
+          ctx.fillText(ok ? 'LIT' : 'TURN [E]', m.x, m.y - 46);
         }
         if (save.puzzles.diyaSolved || litCount === 4) {
-          ctx.strokeStyle = 'rgba(255, 224, 130, 0.78)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(room.diyaMirrors[0].x, room.diyaMirrors[0].y - 34);
-          for (var li = 1; li < room.diyaMirrors.length; li++) {
-            ctx.lineTo(room.diyaMirrors[li].x, room.diyaMirrors[li].y - 34);
-          }
+          ctx.strokeStyle = 'rgba(239, 226, 198, 0.78)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(room.diyaMirrors[0].x, room.diyaMirrors[0].y - 34);
+          for (var li = 1; li < room.diyaMirrors.length; li++) ctx.lineTo(room.diyaMirrors[li].x, room.diyaMirrors[li].y - 34);
           ctx.stroke();
         }
       }
 
-      // Pickups (Totkas & Karma coupons)
+      // Pickups (wax-sealed parcels / charms)
       if (room.pickups) {
         for (var k = 0; k < room.pickups.length; k++) {
           var pk = room.pickups[k];
-          var pyy = pk.y + Math.sin(t * 5 + k) * 3;
-          ctx.fillStyle = pk.kind === 'totka' ? 'rgba(110, 245, 220, 0.3)' : 'rgba(255, 212, 107, 0.35)';
-          ctx.beginPath();
-          ctx.arc(pk.x, pyy, 13, 0, Math.PI * 2);
-          ctx.fill();
-          r(ctx, pk.x - 5, pyy - 5, 10, 10, pk.kind === 'totka' ? '#4ad4cc' : '#ffd46b');
-          r(ctx, pk.x - 2, pyy - 2, 4, 4, '#fff');
-          ctx.fillStyle = '#fff5cc';
-          ctx.font = 'bold 7px "Courier New", monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(pk.label + ' [E]', pk.x, pyy - 14);
+          var pyy = pk.y + Math.sin(t * 4.5 + k) * 2.5;
+          ctx.fillStyle = pk.kind === 'totka' ? KP.PAL.INDIGO : BRASS;
+          ctx.beginPath(); ctx.arc(pk.x, pyy, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.fillStyle = pk.kind === 'totka' ? VERM : PAPER;
+          ctx.fillRect(pk.x - 2, pyy - 2, 4, 4);
+          ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
+          ctx.fillText(pk.label + ' [E]', pk.x, pyy - 12);
         }
       }
 
@@ -357,19 +390,18 @@ window.KP = window.KP || {};
         }
       }
 
-      // Contextual interact prompt (clamped strictly inside visible 640px viewport!)
+      // Contextual interact prompt (handbill slip tag, clamped strictly inside viewport)
       if (game.promptText && game.mode === 'play') {
-        ctx.font = 'bold 8px "Courier New", monospace';
-        var tw = Math.ceil(ctx.measureText(game.promptText).width + 12);
+        ctx.font = 'bold 8.5px Georgia, serif';
+        var tw = Math.ceil(ctx.measureText(game.promptText).width + 14);
         var ppx = game.player.x + game.player.w / 2;
         var boxX = KP.clamp(Math.round(ppx - tw / 2), Math.round(camX) + 8, Math.round(camX) + KP.W - tw - 8);
         var ppy = Math.round(game.player.y - 16);
-        r(ctx, boxX, ppy - 12, tw, 13, 'rgba(20, 12, 14, 0.94)');
-        ctx.strokeStyle = '#ffd46b';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(boxX + 0.5, ppy - 11.5, tw - 1, 12);
-        ctx.fillStyle = '#fff5d6';
-        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(23, 17, 16, 0.92)';
+        KP.ink.wobbleRectPath(ctx, boxX, ppy - 13, tw, 15, 91, 0.6);
+        ctx.fill();
+        ctx.strokeStyle = BRASS; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = PAPER; ctx.textAlign = 'center';
         ctx.fillText(game.promptText, boxX + tw / 2, ppy - 3);
       }
 

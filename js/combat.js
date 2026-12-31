@@ -149,10 +149,24 @@ window.KP = window.KP || {};
     },
 
     addPop: function (game, x, y, text, color, scale) {
+      var py = y;
+      // Nudge upward if overlapping an existing popup so stacked stamps/damage numbers stay legible
+      for (var pass = 0; pass < 4; pass++) {
+        var hit = false;
+        for (var i = 0; i < game.popups.length; i++) {
+          var ep = game.popups[i];
+          if (Math.abs(ep.x - x) < 74 && Math.abs(ep.y - py) < 13) {
+            py -= 13;
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) break;
+      }
       game.popups.push({
-        x: x, y: y, vy: -38,
+        x: x, y: py, vy: -38,
         text: text,
-        color: color || '#ffe082',
+        color: color || '#efe2c6',
         scale: scale || 1,
         life: 0.72, maxLife: 0.72
       });

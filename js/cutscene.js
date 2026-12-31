@@ -113,19 +113,19 @@ window.KP = window.KP || {};
       ctx.fillStyle = idx === 4 ? '#c8282b' : '#283d4a';
       ctx.fillRect(20, KP.H - 80, 174, 18);
       ctx.fillStyle = '#efe2c6';
-      ctx.font = 'bold 9px "Courier New", monospace';
+      ctx.font = 'bold 9px Georgia, serif';
       ctx.textAlign = 'left';
       ctx.fillText(sc.tag, 28, KP.H - 68);
 
       // Wrapped caption text
       ctx.fillStyle = '#efe2c6';
-      ctx.font = '11px "Courier New", monospace';
+      ctx.font = '11px "Trebuchet MS", sans-serif';
       this._wrapText(ctx, sc.text, 22, KP.H - 44, 596, 15);
 
-      ctx.fillStyle = '#d9a44a';
-      ctx.font = 'bold 8px "Courier New", monospace';
+      ctx.fillStyle = '#c9953b';
+      ctx.font = 'bold 8.5px "Trebuchet MS", sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText((idx + 1) + '/' + SCENES.length + '  •  [E/TAP] Next', KP.W - 18, KP.H - 12);
+      ctx.fillText((idx + 1) + '/' + SCENES.length + '  •  E / Tap: Next', KP.W - 18, KP.H - 12);
       ctx.restore();
     },
 
@@ -167,21 +167,34 @@ window.KP = window.KP || {};
         ctx.fill();
       }
 
-      // Earth town silhouettes (ordinary Indian colony rooftops, water tank, neem tree, parked scooter!)
+      // Earth town silhouettes (hand-inked wobbly colony rooftops, water tank, parked scooter!)
+      var roofs = [
+        [0, 198, 120, 96, 11],
+        [150, 178, 140, 116, 22],
+        [360, 190, 160, 104, 33],
+        [540, 172, 110, 122, 44]
+      ];
       ctx.fillStyle = KP.mixColor('#3d2b2b', '#1c262d', cold);
-      ctx.fillRect(0, 198, 120, 96);
-      ctx.fillRect(150, 178, 140, 116);
-      ctx.fillRect(360, 190, 160, 104);
-      ctx.fillRect(540, 172, 110, 122);
-      // Concrete water tank on stilts
-      ctx.fillRect(425, 134, 46, 26);
-      ctx.fillRect(430, 160, 5, 32);
-      ctx.fillRect(461, 160, 5, 32);
-      // Warm apartment windows
-      ctx.fillStyle = cold > 0.4 ? '#92cad1' : '#ffe294';
+      ctx.strokeStyle = '#171110';
+      ctx.lineWidth = 1.6;
+      for (var ri = 0; ri < roofs.length; ri++) {
+        var rf = roofs[ri];
+        KP.ink.wobbleRectPath(ctx, rf[0], rf[1], rf[2], rf[3], rf[4], 1.5);
+        ctx.fill(); ctx.stroke();
+        KP.ink.hatch(ctx, rf[0] + 4, rf[1] + 6, 22, rf[3] - 10, 7, '#171110', 0.22);
+      }
+      // Concrete water tank on stilts (ribbed tank contour)
+      KP.ink.wobbleRectPath(ctx, 425, 134, 46, 26, 55, 1.0); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(239,226,198,0.16)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(427, 142); ctx.lineTo(469, 142); ctx.moveTo(427, 151); ctx.lineTo(469, 151); ctx.stroke();
+      ctx.fillStyle = KP.mixColor('#3d2b2b', '#1c262d', cold); ctx.strokeStyle = '#171110'; ctx.lineWidth = 1.6;
+      ctx.fillRect(430, 160, 5, 32); ctx.strokeRect(430, 160, 5, 32);
+      ctx.fillRect(461, 160, 5, 32); ctx.strokeRect(461, 160, 5, 32);
+      // Warm hand-inked arched/shuttered apartment windows
+      ctx.fillStyle = cold > 0.4 ? '#8db7bd' : '#eed088';
       for (var wx = 166; wx < 275; wx += 28) {
-        ctx.fillRect(wx, 196, 12, 16);
-        ctx.fillRect(wx + 210, 206, 12, 16);
+        ctx.fillRect(wx, 196, 12, 16); ctx.strokeRect(wx, 196, 12, 16);
+        ctx.fillRect(wx + 210, 206, 12, 16); ctx.strokeRect(wx + 210, 206, 12, 16);
       }
 
       // Swaying powerlines
@@ -206,25 +219,28 @@ window.KP = window.KP || {};
       // Sharma-ji's warm Earth Tapri #04
       KP.sprites.drawChaiTapri(ctx, 132, 264, t, 0, { tile: '#543326', tileTop: '#9c623d', tileDark: '#2c1914', lamp: '#ffd46b' }, 'bazaar');
 
-      // Parked scooter silhouette right side
-      ctx.fillStyle = '#1b181c';
-      ctx.beginPath(); ctx.arc(542, 258, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(582, 258, 10, 0, Math.PI * 2); ctx.fill();
-      ctx.fillRect(542, 240, 38, 14);
-      ctx.fillRect(574, 224, 6, 20);
+      // Parked scooter silhouette right side (curved fender, saddle, headlamp)
+      ctx.fillStyle = '#1e191d'; ctx.strokeStyle = '#171110'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(542, 258, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(582, 258, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(532, 253); ctx.quadraticCurveTo(536, 238, 554, 240);
+      ctx.lineTo(568, 248); ctx.quadraticCurveTo(575, 236, 581, 224);
+      ctx.lineTo(586, 224); ctx.quadraticCurveTo(584, 242, 591, 251);
+      ctx.lineTo(572, 256); ctx.lineTo(552, 256); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#33292d'; ctx.beginPath(); ctx.ellipse(547, 238, 12, 4, -0.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#efe2c6'; ctx.beginPath(); ctx.arc(579, 226, 3, 0, Math.PI * 2); ctx.fill();
 
       // Wooden tea bench + Jhingur's heavy school bag resting beside him
       ctx.fillStyle = '#633c24';
-      ctx.fillRect(262, 250, 74, 6);
-      ctx.fillRect(270, 256, 6, 10);
-      ctx.fillRect(322, 256, 6, 10);
-      // School bag (with mother's turmeric thermos peek!)
+      ctx.fillRect(262, 250, 74, 6); ctx.strokeRect(262, 250, 74, 6);
+      ctx.fillRect(270, 256, 6, 10); ctx.fillRect(322, 256, 6, 10);
+      // School bag (curved flap + red stripe + mother's turmeric thermos peek!)
       ctx.fillStyle = '#283d4a';
-      ctx.fillRect(266, 226, 20, 24);
-      ctx.fillStyle = '#c8282b';
-      ctx.fillRect(266, 234, 20, 4);
-      ctx.fillStyle = '#ffd452'; // Haldi thermos cap peeking out!
-      ctx.fillRect(280, 222, 5, 5);
+      ctx.beginPath(); ctx.moveTo(265, 250); ctx.lineTo(266, 230); ctx.quadraticCurveTo(276, 224, 286, 230); ctx.lineTo(287, 250); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c8282b'; ctx.fillRect(266, 235, 20, 3.5);
+      ctx.fillStyle = '#1f2d38'; ctx.beginPath(); ctx.moveTo(266, 229); ctx.quadraticCurveTo(276, 237, 286, 229); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e5be6a'; ctx.beginPath(); ctx.arc(282, 224, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
       // Streetlamp flicker during chills
       var lampFlicker = cold > 0.25 && Math.floor(t * 14) % 3 === 0;
@@ -289,11 +305,19 @@ window.KP = window.KP || {};
           ctx.fill();
         }
         this._drawCrow(ctx, crowX, crowY, 1.35, true, t);
-        if (p > 0.44 && p < 0.62) {
+        if (p > 0.42 && p < 0.85) {
+          ctx.save();
+          ctx.translate(322, 166);
+          ctx.rotate(-0.12);
+          ctx.fillStyle = 'rgba(239, 226, 198, 0.88)';
+          ctx.strokeStyle = '#c8282b'; ctx.lineWidth = 2.4;
+          ctx.fillRect(-32, -15, 64, 28);
+          ctx.strokeRect(-32, -15, 64, 28);
           ctx.fillStyle = '#c8282b';
-          ctx.font = 'bold 20px "Courier New", monospace';
+          ctx.font = 'bold 19px Georgia, serif';
           ctx.textAlign = 'center';
-          ctx.fillText('RIP!', 336, 210);
+          ctx.fillText('RIP!', 0, 6);
+          ctx.restore();
         }
       }
     },
@@ -308,10 +332,14 @@ window.KP = window.KP || {};
       ctx.fillRect(0, 0, KP.W, 294);
 
       var scroll = lt * 260;
-      ctx.fillStyle = '#171110';
+      ctx.fillStyle = '#241a1a';
+      ctx.strokeStyle = '#171110'; ctx.lineWidth = 1.6;
       for (var i = 0; i < 6; i++) {
         var bx = ((i * 150 - scroll) % 900 + 900) % 900 - 120;
-        ctx.fillRect(bx, 150, 86, 118);
+        var bh = 112 + (i % 2) * 20;
+        KP.ink.wobbleRectPath(ctx, bx, 266 - bh, 86, bh, 300 + i * 7, 1.4);
+        ctx.fill(); ctx.stroke();
+        KP.ink.hatch(ctx, bx + 4, 272 - bh, 18, bh - 8, 7, '#171110', 0.25);
       }
       ctx.fillStyle = '#2b2020';
       ctx.fillRect(0, 266, KP.W, 44);
@@ -346,13 +374,17 @@ window.KP = window.KP || {};
       ctx.save();
       ctx.translate(jx + 34, 224 + Math.sin(lt * 12) * 12);
       ctx.rotate(lt * 9);
+      ctx.strokeStyle = '#171110'; ctx.lineWidth = 1.5;
       ctx.fillStyle = '#d8d2c4';
-      ctx.fillRect(-10, -2, 20, 4);
-      ctx.beginPath(); ctx.arc(10, 0, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-10, -2, 20, 4); ctx.strokeRect(-10, -2, 20, 4);
+      ctx.beginPath(); ctx.arc(11, 0, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(23,17,16,0.5)'; ctx.lineWidth = 0.8;
+      ctx.beginPath(); ctx.moveTo(7, -2); ctx.lineTo(15, -2); ctx.moveTo(7, 2); ctx.lineTo(15, 2);
+      ctx.moveTo(9, -5); ctx.lineTo(9, 5); ctx.moveTo(13, -5); ctx.lineTo(13, 5); ctx.stroke();
       ctx.restore();
 
-      // Crow ahead diving into rift (with real scanned dry-brush ink trail!)
-      if (KP.anim) KP.anim.drawInkMark(ctx, KP.lerp(400, 540, p), 184, 118, -0.2 + p * 0.4, 0.52);
+      // Crow ahead diving into rift (bolder real scanned dry-brush ink wash!)
+      if (KP.anim) KP.anim.drawInkMark(ctx, KP.lerp(360, 520, p), 184, 150, -0.22 + p * 0.4, 0.78);
       this._drawCrow(ctx, KP.lerp(420, 560, p), 184 + Math.sin(lt * 10) * 16, 1.35, true, lt);
     },
 
@@ -410,7 +442,7 @@ window.KP = window.KP || {};
         ctx.restore();
         if (p > 0.40 && p < 0.54) {
           ctx.fillStyle = '#c8282b';
-          ctx.font = 'bold 14px "Courier New", monospace';
+          ctx.font = 'bold 15px Georgia, serif';
           ctx.textAlign = 'center';
           ctx.fillText('PATAL ROGUE!', jx, 180);
         }

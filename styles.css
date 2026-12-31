@@ -1,11 +1,11 @@
 :root {
-  --bg: #0c0908;
-  --panel: rgba(18, 12, 16, 0.96);
-  --brass: #ffd46b;
-  --ink-red: #cf2a36;
-  --teal: #6bf7ea;
-  --paper: #fff5dc;
-  --muted-text: #c2b6a3;
+  --bg: #110c0b;
+  --panel: rgba(23, 17, 16, 0.96);
+  --brass: #c9953b;
+  --ink-red: #9e2629;
+  --teal: #e5be6a;
+  --paper: #efe2c6;
+  --muted-text: #c2b29a;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
@@ -25,7 +25,7 @@ html, body {
   height: 100dvh;
   background: var(--bg);
   overflow: hidden;
-  font-family: "Courier New", Courier, monospace;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
@@ -46,8 +46,6 @@ html, body {
 #game {
   display: block;
   background: #140f0d;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
   box-shadow: 0 0 0 2px #3b2a1e, 0 18px 60px rgba(0, 0, 0, 0.85);
   outline: none;
   touch-action: none;
@@ -64,7 +62,7 @@ html, body {
   right: calc(var(--sar) + 8px);
   display: flex;
   gap: 8px;
-  z-index: 25;
+  z-index: 40;
 }
 
 .icon-btn {
@@ -112,7 +110,7 @@ html, body {
 }
 
 .ui-overlay.dialogue-layer {
-  pointer-events: auto;
+  pointer-events: none;
   align-items: flex-end;
   background: transparent;
 }
@@ -122,6 +120,8 @@ html, body {
   width: min(520px, 100%);
   max-height: 100%;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8c6830 #171110;
   background: var(--panel);
   border: 2px solid var(--brass);
   box-shadow: inset 0 0 0 2px #6b2e26, 0 16px 48px rgba(0, 0, 0, 0.8);
@@ -132,9 +132,24 @@ html, body {
   gap: 8px;
 }
 
+.kp-card::-webkit-scrollbar {
+  width: 8px;
+}
+
+.kp-card::-webkit-scrollbar-track {
+  background: #171110;
+}
+
+.kp-card::-webkit-scrollbar-thumb {
+  background: #8c6830;
+  border: 1px solid #171110;
+  border-radius: 4px;
+}
+
 .kp-card h2 {
-  font-size: clamp(14px, 2.8vw, 18px);
-  color: var(--brass);
+  font-family: Georgia, "Palatino Linotype", serif;
+  font-size: clamp(15px, 2.8vw, 19px);
+  color: var(--paper);
   text-align: center;
   letter-spacing: 0.04em;
 }
@@ -244,11 +259,11 @@ html, body {
 }
 
 .kp-badge.cost-low {
-  color: #ff7a7a;
+  color: #e88c82;
 }
 
 .kp-badge.maxed {
-  color: #7dffb2;
+  color: #85dbad;
 }
 
 .dialogue-actions {
@@ -313,9 +328,16 @@ html, body {
 /* Compact landscape mobile tuning */
 @media (max-height: 460px) {
   .kp-card {
-    padding: 8px 12px;
+    padding: 10px 12px;
     gap: 5px;
     width: min(560px, 100%);
+  }
+  .kp-slider-row {
+    padding: 4px 8px;
+    gap: 2px;
+  }
+  .kp-slider-row input[type="range"] {
+    min-height: 28px;
   }
   .kp-btn {
     min-height: 44px;
@@ -399,7 +421,7 @@ html, body {
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid var(--teal);
-  background: rgba(255, 212, 107, 0.45);
+  background: rgba(229, 190, 106, 0.42);
 }
 
 .touch-btn-cluster {
@@ -448,7 +470,7 @@ html, body {
   bottom: 4px;
   width: calc(68px * var(--tc-scale));
   height: calc(68px * var(--tc-scale));
-  border-color: #ff6b6b;
+  border-color: #c8282b;
 }
 
 .t-jump {
@@ -480,7 +502,7 @@ html, body {
 }
 
 .t-ctx.ctx-stamp {
-  border-color: #ff4d5a;
+  border-color: #c8282b;
   background: rgba(112, 18, 28, 0.9);
 }
 

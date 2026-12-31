@@ -13,10 +13,15 @@
   <div id="stage">
     <canvas id="game" width="640" height="360" aria-label="KALA PARCHA game canvas"></canvas>
 
-    <!-- Accessible top-right quick controls (48x48px min touch targets) -->
+    <!-- Accessible top-right quick controls (48x48px min touch targets, hand-inked SVG icons — no emojis!) -->
     <div id="hud-actions" class="hud-actions hidden" aria-label="Quick controls">
-      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle mute" title="Mute (M)">🔊</button>
-      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc)">❚❚</button>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle mute" title="Mute (M)"></button>
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc)">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+          <line x1="8" y1="5" x2="8" y2="19"></line>
+          <line x1="16" y1="5" x2="16" y2="19"></line>
+        </svg>
+      </button>
     </div>
 
     <!-- Click/tap hit layer for canvas menus (Title CTA, Dialogue choices, Pause, Tapri, Shop, Ending) -->
