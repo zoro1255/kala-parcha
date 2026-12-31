@@ -63,6 +63,7 @@ window.KP = window.KP || {};
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', function () { self.resize(); });
       }
+      if (KP.anim) KP.anim.init();
       if (KP.domUI) KP.domUI.init(this);
       if (KP.touch) KP.touch.init(this);
 
@@ -70,7 +71,7 @@ window.KP = window.KP || {};
       var onBlur = function () {
         KP.input.clearAll();
         KP.audio.setPaused(true);
-        if (self.mode === 'play' || self.mode === 'rangoli' || self.mode === 'montage') {
+        if (self.mode === 'play' || self.mode === 'rangoli' || self.mode === 'montage' || self.mode === 'cutscene') {
           self.prevMode = self.mode;
           self.mode = 'pause';
           self.blurPaused = true;
@@ -121,6 +122,10 @@ window.KP = window.KP || {};
       this.blurPaused = false;
       this.showPadDebug = false;
       this.prevMode = 'play';
+      if (KP.cutscene) {
+        KP.cutscene.active = false;
+        KP.cutscene.onDone = null;
+      }
       KP.input.clearAll();
       if (KP.touch) {
         KP.touch.tutStep = 0;
@@ -180,15 +185,21 @@ window.KP = window.KP || {};
     },
 
     startGameFromTitle: function () {
+      var self = this;
       KP.audio.unlock();
       var firstTime = !this.save.started;
       this.save.started = true;
-      this.mode = 'play';
       var cRoom = (this.save.checkpointArea || 'bazaar') + ':' + (this.save.checkpointRoom || 'tapri');
       this.loadRoom(cRoom, this.save.checkpointX, this.save.checkpointY);
-      if (firstTime && !this.save.flags.introSeen) {
+      if (firstTime && !this.save.flags.introSeen && KP.cutscene) {
         this.save.flags.introSeen = true;
-        this.startDialogue(KP.getIntroDialogue(this.save));
+        this.mode = 'cutscene';
+        KP.cutscene.start(function () {
+          self.mode = 'play';
+          self.startDialogue(KP.getIntroDialogue(self.save));
+        });
+      } else {
+        this.mode = 'play';
       }
     },
 
@@ -203,7 +214,7 @@ window.KP = window.KP || {};
     },
 
     resumeFromPause: function () {
-      this.mode = (this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'dialogue') ? this.prevMode : 'play';
+      this.mode = (this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'dialogue' || this.prevMode === 'cutscene') ? this.prevMode : 'play';
       this.blurPaused = false;
       this.resetArmed = false;
       KP.audio.setPaused(false);
@@ -223,7 +234,7 @@ window.KP = window.KP || {};
         if (res === 'baoli_hint') {
           this.showBanner('BAOLI ORDER: HIGH (2) → MID (1) → LOW (3)');
         } else if (res === 'auntie_snark') {
-          this.showBanner('Auntie: "Still 42% in maths attitude!"');
+          this.showBanner('Auntie: "Still chasing unpaid leases!"');
         } else if (res === 'ending_escape' || res === 'ending_burn') {
           this.showEnding(res);
           return;
@@ -868,7 +879,7 @@ window.KP = window.KP || {};
       var save = this.save;
       var items = 7;
       if (inp.pressed('pause')) {
-        this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' ? this.prevMode : 'play';
+        this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'cutscene' ? this.prevMode : 'play';
         this.blurPaused = false;
         this.resetArmed = false;
         KP.audio.setPaused(false);
@@ -887,7 +898,7 @@ window.KP = window.KP || {};
 
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
         if (this.menuIdx === 0) {
-          this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' ? this.prevMode : 'play';
+          this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'cutscene' ? this.prevMode : 'play';
           this.blurPaused = false;
           KP.audio.setPaused(false);
         } else if (this.menuIdx === 3) {
@@ -941,6 +952,7 @@ window.KP = window.KP || {};
         return;
       }
 
+      if (this.mode === 'cutscene' && KP.cutscene) { KP.cutscene.update(dt); return; }
       if (this.mode === 'dialogue') { this.updateDialogue(dt); return; }
       if (this.mode === 'tapri') { this.updateTapriMenu(); return; }
       if (this.mode === 'shop') { this.updateShop(); return; }
@@ -1035,6 +1047,12 @@ window.KP = window.KP || {};
       var alpha = KP.clamp(this.acc / KP.FIXED_DT, 0, 1);
       var pal = KP.getPalette(this.room.area, this.save.age);
 
+      if (this.mode === 'cutscene' && KP.cutscene) {
+        KP.cutscene.render(ctx);
+        if (KP.domUI) KP.domUI.render();
+        return;
+      }
+
       if (this.mode === 'title') {
         KP.ui.drawTitle(ctx, this.time, this.save);
         if (KP.domUI) KP.domUI.render();
@@ -1102,11 +1120,13 @@ window.KP = window.KP || {};
         ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
       }
 
-      // Giant red rubber-stamp detonation decals
+      // Giant red rubber-stamp detonation decals (backed by real itch.io scanned ink wash!)
       for (var s = 0; s < this.stamps.length; s++) {
         var st = this.stamps[s];
+        var sAlpha = KP.clamp(st.life / st.maxLife * 1.4, 0, 1);
+        if (KP.anim) KP.anim.drawInkMark(ctx, st.x, st.y, 92, -0.25, sAlpha * 0.6);
         ctx.save();
-        ctx.globalAlpha = KP.clamp(st.life / st.maxLife * 1.4, 0, 1);
+        ctx.globalAlpha = sAlpha;
         ctx.translate(Math.round(st.x), Math.round(st.y));
         ctx.rotate(-0.18);
         ctx.strokeStyle = '#ff2436';

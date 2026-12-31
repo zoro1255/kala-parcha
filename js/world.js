@@ -96,11 +96,12 @@ window.KP = window.KP || {};
         r(ctx, px, py, age >= 100 ? 3 : 2, 2, age >= 100 ? 'rgba(255,95,75,0.65)' : 'rgba(255,232,188,0.28)');
       }
 
-      // Low horizon haze band
+      // Low horizon haze band + subtle handbill paper texture (loads itch.io paper.png/jpg if present!)
       ctx.fillStyle = pal.haze;
       ctx.globalAlpha = 0.22;
       ctx.fillRect(0, 240, KP.W, 60);
       ctx.globalAlpha = 1;
+      if (KP.anim) KP.anim.drawPaperGrain(ctx, KP.W, KP.H, age >= 100 ? 0.16 : 0.08);
     },
 
     drawRoom: function (ctx, room, camX, t, save, pal, game) {

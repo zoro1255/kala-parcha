@@ -16,21 +16,157 @@ window.KP = window.KP || {};
   }
 
   var Sprites = {
-    // Draw Jhingur: 14yo scrappy chai-tapri runner with fluttering teal scarf, rust vest, steel kettle-blade, and flickering missing-shadow void!
-    drawPlayer: function (ctx, p, t) {
+    // Earth Schoolboy form (used in Act 1 cutscene: white shirt, navy shorts, red striped tie, school bag, normal shadow!)
+    drawSchoolboy: function (ctx, cx, by, facing, pose, t, hasShadow) {
+      if (KP.anim && KP.anim.draw(ctx, 'jhingur_school', t * 8, cx, by, 0.5, facing)) return;
       ctx.save();
+      ctx.translate(Math.round(cx), Math.round(by));
+      ctx.scale(facing, 1);
+
+      if (hasShadow) {
+        ctx.fillStyle = 'rgba(20, 14, 16, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 16, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      var run = pose === 'run' ? Math.sin(t * 20) : 0;
+      var bob = pose === 'run' ? -Math.abs(run) * 3 : (pose === 'drink' ? 8 : Math.sin(t * 4) * 1);
+      var lean = pose === 'run' ? 0.22 : (pose === 'shock' ? -0.14 : 0);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Canvas school shoes + navy socks
+      var lA = run * 9;
+      ctx.strokeStyle = '#171110';
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#c47b4c'; // legs
+      ctx.fillRect(-5 + lA * 0.6, -12 + (pose === 'drink' ? 4 : 0), 4, 11);
+      ctx.fillRect(2 - lA * 0.6, -12 + (pose === 'drink' ? 4 : 0), 4, 11);
+      ctx.fillStyle = '#efe2c6'; // white canvas shoes
+      ctx.fillRect(-6 + lA * 0.6, -3, 7, 3);
+      ctx.fillRect(1 - lA * 0.6, -3, 7, 3);
+      ctx.strokeRect(-6 + lA * 0.6, -3, 7, 3);
+      ctx.strokeRect(1 - lA * 0.6, -3, 7, 3);
+
+      ctx.save();
+      ctx.rotate(lean);
+
+      // School bag strapped when running!
+      if (pose === 'run') {
+        ctx.fillStyle = '#283d4a';
+        ctx.strokeStyle = '#171110';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(-17, -27 + bob, 11, 17, 2) : ctx.rect(-17, -27 + bob, 11, 17);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#c8282b';
+        ctx.fillRect(-16, -21 + bob, 9, 3);
+      }
+
+      // Navy school shorts (2-tone cel shading)
+      ctx.fillStyle = '#1f2d42';
+      ctx.strokeStyle = '#171110';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, -19 + bob); ctx.lineTo(7, -19 + bob);
+      ctx.lineTo(8, -10 + bob); ctx.lineTo(-8, -10 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Crisp white half-sleeve school shirt
+      ctx.fillStyle = '#f2ead8';
+      ctx.beginPath();
+      ctx.moveTo(-7, -30 + bob); ctx.lineTo(7, -30 + bob);
+      ctx.lineTo(8, -18 + bob); ctx.lineTo(-8, -18 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#cfc3aa'; // cel shadow side
+      ctx.fillRect(-7, -30 + bob, 5, 11);
+      ctx.stroke();
+
+      // Red striped school tie (flutters when running!)
+      ctx.fillStyle = '#c8282b';
+      ctx.beginPath();
+      if (pose === 'run') {
+        ctx.moveTo(2, -29 + bob); ctx.lineTo(-14, -27 + bob + Math.sin(t * 20) * 3); ctx.lineTo(-10, -24 + bob);
+      } else {
+        ctx.moveTo(2, -29 + bob); ctx.lineTo(5, -29 + bob); ctx.lineTo(4, -20 + bob); ctx.lineTo(1, -21 + bob);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#171110'; ctx.lineWidth = 1; ctx.stroke();
+
+      // Head + neat-ish schoolboy hair w/ cowlick
+      ctx.fillStyle = '#c47b4c';
+      ctx.strokeStyle = '#171110';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(1, -37 + bob, 7.5, 7.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#171110';
+      ctx.beginPath();
+      ctx.moveTo(-7, -38 + bob);
+      ctx.quadraticCurveTo(-2, -48 + bob, 8, -41 + bob);
+      ctx.lineTo(9, -37 + bob);
+      ctx.lineTo(-6, -36 + bob);
+      ctx.closePath();
+      ctx.fill();
+      // Cowlick spike
+      ctx.beginPath(); ctx.moveTo(2, -44 + bob); ctx.lineTo(7, -49 + bob); ctx.lineTo(6, -42 + bob); ctx.fill();
+      // Eye
+      ctx.fillStyle = '#fff8ea';
+      ctx.fillRect(3, -38 + bob, 3, 2.5);
+      ctx.fillStyle = '#171110';
+      ctx.fillRect(4.5, -38 + bob, 1.5, 2.5);
+
+      // Glass of cutting chai when drinking!
+      if (pose === 'drink') {
+        ctx.fillStyle = '#d98f32';
+        ctx.fillRect(9, -35 + bob, 5, 7);
+        ctx.strokeStyle = '#171110'; ctx.lineWidth = 1;
+        ctx.strokeRect(9, -35 + bob, 5, 7);
+        // Steam
+        ctx.fillStyle = 'rgba(255,248,225,0.6)';
+        ctx.fillRect(10, -39 - ((t * 14) % 8), 2, 3);
+      }
+
+      ctx.restore();
+      ctx.restore();
+    },
+
+    // Draw Jhingur (Patal Rogue form): Kalighat brushwork silhouette, varying-weight lampblack ink,
+    // 2-tone cel shading, slate-indigo gamcha cloak-scarf, burnt rust vest, curved chai-strainer blade, ripped-paper void!
+    // Automatically draws drop-in PNG from assets/sprites/jhingur_*.png if present!
+    drawPlayer: function (ctx, p, t) {
       var cx = Math.round(p.x + p.w / 2);
       var by = Math.round(p.y + p.h);
 
-      // Missing-shadow gap (blinking ripped-paper silhouette underneath Jhingur!)
+      // Try drop-in PNG sprite sheet first (zero code change art pipeline!)
+      if (KP.anim) {
+        var sheetKey = p.state === 'attack' ? 'jhingur_attack'
+          : (p.state === 'parry' ? 'jhingur_parry'
+          : (p.state === 'dash' ? 'jhingur_dash'
+          : (p.state === 'detonate' ? 'jhingur_detonate'
+          : (p.state === 'heal' ? 'jhingur_heal'
+          : (p.state === 'hurt' ? 'jhingur_hurt'
+          : (!p.onGround ? 'jhingur_jump'
+          : (Math.abs(p.vx) > 15 ? 'jhingur_walk' : 'jhingur_idle')))))));
+        var spec = KP.anim.manifest[sheetKey];
+        if (spec && KP.anim.draw(ctx, sheetKey, t * spec.fps, cx, by, 0.5, p.facing)) return;
+      }
+
+      ctx.save();
+      // Jagged ripped-paper shadow void with vermilion stamp edge tick (stolen shadow!)
       if (p.onGround) {
-        var gapPulse = Math.sin(t * 7) * 0.5 + 0.5;
-        ctx.fillStyle = gapPulse > 0.3 ? 'rgba(18, 10, 14, 0.35)' : 'rgba(220, 65, 65, 0.25)';
-        ctx.fillRect(cx - 8, by - 1, 16, 2);
-        // Dashed tear mark showing stolen shadow
-        ctx.fillStyle = '#0d070a';
-        ctx.fillRect(cx - 9, by, 3, 1);
-        ctx.fillRect(cx + 6, by, 3, 1);
+        var gapPulse = Math.sin(t * 6) * 0.12 + 0.88;
+        ctx.fillStyle = 'rgba(239, 226, 198, ' + (0.28 * gapPulse) + ')';
+        ctx.beginPath();
+        ctx.moveTo(cx - 12, by); ctx.lineTo(cx - 5, by - 3); ctx.lineTo(cx + 4, by - 1);
+        ctx.lineTo(cx + 12, by - 2); ctx.lineTo(cx + 8, by + 2); ctx.lineTo(cx - 8, by + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#c8282b';
+        ctx.fillRect(cx - 11, by - 1, 3, 1.5);
+        ctx.fillRect(cx + 8, by - 1, 2.5, 1.5);
       }
 
       if (p.invuln > 0 && Math.floor(t * 24) % 2 === 0 && p.state !== 'dash') {
@@ -40,91 +176,166 @@ window.KP = window.KP || {};
       ctx.translate(cx, by);
       ctx.scale(p.facing, 1);
 
-      var runCycle = Math.abs(p.vx) > 15 && p.onGround ? Math.sin(t * 18) : 0;
-      var bob = p.onGround ? Math.abs(runCycle) * -2 : (p.vy < 0 ? -2 : 1);
+      var moving = Math.abs(p.vx) > 15 && p.onGround;
+      var runCycle = moving ? Math.sin(t * 17) : 0;
+      var breathe = moving ? Math.abs(runCycle) * -2.2 : Math.sin(t * 5) * 0.9;
+      var lean = p.state === 'dash' ? 0.36 : (moving ? 0.16 : (p.state === 'attack' ? 0.2 : 0.04));
+
+      // Dash ink smear trail
       if (p.state === 'dash') {
-        ctx.transform(1, 0, -0.35, 0.9, 0, 0);
+        ctx.fillStyle = 'rgba(40, 61, 74, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(-4, -28); ctx.lineTo(-28, -22); ctx.lineTo(-22, -4); ctx.lineTo(-2, -6);
+        ctx.closePath();
+        ctx.fill();
       }
 
-      // Afterimage ghost feel during dash
-      if (p.state === 'dash') {
-        r(ctx, -18, -28 + bob, 10, 20, 'rgba(92, 224, 212, 0.35)');
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+
+      // Flowing asymmetrical slate-indigo gamcha scarf with cloth lag
+      var lag = moving ? -8 : 0;
+      var sw1 = Math.sin(t * 11 + p.x * 0.05) * 3.5;
+      var sw2 = Math.sin(t * 11 + p.x * 0.05 - 0.9) * 5.2;
+      ctx.fillStyle = '#283d4a';
+      ctx.strokeStyle = '#171110';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-3, -24 + breathe);
+      ctx.quadraticCurveTo(-13 + lag * 0.4, -25 + breathe + sw1, -24 + lag, -19 + breathe + sw2);
+      ctx.lineTo(-21 + lag, -14 + breathe + sw2);
+      ctx.quadraticCurveTo(-11 + lag * 0.4, -20 + breathe + sw1, -3, -19 + breathe);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Strained curved chai-strainer blade slung behind shoulder when idle/walking
+      if (p.state !== 'attack' && p.state !== 'parry' && p.state !== 'detonate') {
+        ctx.save();
+        ctx.translate(-2, -18 + breathe);
+        ctx.rotate(-0.68);
+        // Handle + strainer bowl pommel
+        ctx.strokeStyle = '#171110'; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(14, 0); ctx.stroke();
+        ctx.fillStyle = '#d6cfc0';
+        ctx.beginPath(); ctx.arc(-16, 0, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Curved blade tip
+        ctx.fillStyle = '#efe2c6';
+        ctx.beginPath(); ctx.moveTo(4, -2); ctx.quadraticCurveTo(18, -5, 22, 1); ctx.lineTo(6, 2); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Vermilion school-tie kalava hilt wrap!
+        ctx.fillStyle = '#c8282b';
+        ctx.fillRect(-3, -2.5, 5, 5);
+        ctx.restore();
       }
 
-      // Fluttering teal scarf behind shoulders
-      var scWave = Math.sin(t * 12 + p.x * 0.05) * 3;
-      outlineRect(ctx, -13, -22 + bob + scWave * 0.4, 7, 3, '#2d9e9b');
-      outlineRect(ctx, -19, -20 + bob + scWave * 0.8, 7, 2, '#4ad4cc');
-      if (Math.abs(p.vx) > 40 || p.state === 'dash') {
-        r(ctx, -23, -19 + bob + scWave, 5, 2, '#8ef5ee');
-      }
+      // Legs (patched indigo trousers, 2-tone cel shading, rubber chappals)
+      var lA = runCycle * 6.5;
+      ctx.strokeStyle = '#171110'; ctx.lineWidth = 2.2;
+      // Back leg
+      ctx.fillStyle = '#18252e';
+      ctx.beginPath();
+      ctx.moveTo(-3, -13); ctx.lineTo(-5 - lA, -2); ctx.lineTo(0 - lA, -2); ctx.lineTo(2, -13);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Front leg
+      ctx.fillStyle = '#283d4a';
+      ctx.beginPath();
+      ctx.moveTo(-1, -13); ctx.lineTo(1 + lA, -2); ctx.lineTo(6 + lA, -2); ctx.lineTo(4, -13);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Patch detail + worn chappals
+      ctx.fillStyle = '#b4a387';
+      ctx.fillRect(1 + lA * 0.6, -7, 3, 2.5);
+      ctx.fillStyle = '#a64626';
+      ctx.fillRect(-6 - lA, -2.5, 6.5, 2.5);
+      ctx.fillRect(0 + lA, -2.5, 6.5, 2.5);
 
-      // Legs (dark chappal-friendly trousers + scraped ankles)
-      var legA = runCycle * 4;
-      outlineRect(ctx, -5 + legA, -10, 4, 9, '#2a2229');
-      outlineRect(ctx, 1 - legA, -10, 4, 9, '#392e36');
-      // Rubber flip-flops
-      r(ctx, -6 + legA, -2, 6, 2, '#d17c3e');
-      r(ctx, 0 - legA, -2, 6, 2, '#e39652');
+      ctx.save();
+      ctx.rotate(lean);
 
-      // Torso: cream kurta shirt + rust-saffron sleeveless tapri vest
-      outlineRect(ctx, -6, -21 + bob, 12, 12, '#d9cbb2');
-      r(ctx, -6, -21 + bob, 12, 8, '#c95c2b');
-      r(ctx, -1, -21 + bob, 2, 10, '#f29f46'); // open vest stripe
-      // Red kalava wrist thread
-      r(ctx, 5, -14 + bob, 3, 2, '#e62e3d');
+      // Torso: torn white school kurta inner + burnt-rust rogue waistcoat wrap (2-tone cel)
+      ctx.fillStyle = '#ddd0b6';
+      ctx.strokeStyle = '#171110'; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-7, -23 + breathe); ctx.lineTo(6, -24 + breathe);
+      ctx.lineTo(8, -11 + breathe); ctx.lineTo(-8, -11 + breathe);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b4a387'; // cel shadow
+      ctx.fillRect(-7, -22 + breathe, 4, 11);
+      ctx.stroke();
 
-      // Scarf collar
-      outlineRect(ctx, -6, -23 + bob, 12, 3, '#38b5af');
+      // Burnt rust sleeveless vest wrap (asymmetric)
+      ctx.fillStyle = '#a64626';
+      ctx.beginPath();
+      ctx.moveTo(-7, -23 + breathe); ctx.lineTo(6, -23 + breathe);
+      ctx.lineTo(5, -14 + breathe); ctx.lineTo(-7, -13 + breathe);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6f2a16'; // cel shadow fold
+      ctx.fillRect(-6, -22 + breathe, 3, 8);
+      // Crimson school-tie wrist kalava thread!
+      ctx.fillStyle = '#c8282b';
+      ctx.fillRect(5, -15 + breathe, 3.5, 2.5);
 
-      // Head: warm brown skin, sharp cheeky eyes, spiky messy hair
-      outlineRect(ctx, -5, -33 + bob, 11, 10, '#c78356');
-      r(ctx, -6, -35 + bob, 13, 4, '#1b1419'); // hair top
-      r(ctx, -7, -33 + bob, 3, 5, '#1b1419'); // side hair
-      r(ctx, 3, -36 + bob, 4, 2, '#1b1419');  // cowlick spike!
-      // Eye + determined brow
-      r(ctx, 2, -29 + bob, 2, 2, '#fff5e6');
-      r(ctx, 3, -29 + bob, 1, 2, '#160d0c');
-      r(ctx, 1, -31 + bob, 4, 1, '#1b1419');
+      // Slate scarf collar wrap (rogue hood-scarf!)
+      ctx.fillStyle = '#283d4a';
+      ctx.beginPath();
+      ctx.ellipse(0, -24 + breathe, 8, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
 
-      // Weapon: bent steel chai-strainer blade wrapped in red thread
+      // Head: expressive Kalighat contour, warm sienna skin + windblown ink hair
+      ctx.fillStyle = '#c47b4c';
+      ctx.beginPath(); ctx.ellipse(1, -32 + breathe, 6.5, 6.8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8e4e2d'; // chin/back shadow cel
+      ctx.beginPath(); ctx.arc(-2, -31 + breathe, 4.5, 0.8, 3.8); ctx.fill();
+      ctx.stroke();
+      // Sweeping lampblack hair + dynamic cowlick
+      ctx.fillStyle = '#171110';
+      ctx.beginPath();
+      ctx.moveTo(-6.5, -32 + breathe);
+      ctx.quadraticCurveTo(-5, -42 + breathe, 4, -39 + breathe);
+      ctx.quadraticCurveTo(9, -37 + breathe, 8, -32 + breathe);
+      ctx.lineTo(-2, -34 + breathe);
+      ctx.closePath(); ctx.fill();
+      // Curved cowlick lag
+      ctx.beginPath();
+      ctx.moveTo(1, -38 + breathe);
+      ctx.quadraticCurveTo(6 - lag * 0.25, -44 + breathe, 9 - lag * 0.2, -38 + breathe);
+      ctx.fill();
+      // Sharp determined eye
+      ctx.fillStyle = '#efe2c6';
+      ctx.fillRect(2.5, -33 + breathe, 3, 2.2);
+      ctx.fillStyle = '#171110';
+      ctx.fillRect(4, -33 + breathe, 1.5, 2.2);
+
+      // Combat Weapon States (brush-stroke smear arcs!)
       if (p.state === 'attack') {
         var step = p.comboStep % 3;
-        var swColor = step === 2 ? '#ffd26b' : '#f2ede4';
-        if (step === 0) {
-          r(ctx, 7, -18 + bob, 24, 3, swColor);
-          r(ctx, 12, -21 + bob, 18, 2, '#ff684a');
-        } else if (step === 1) {
-          r(ctx, 7, -26 + bob, 22, 3, swColor);
-          r(ctx, 10, -22 + bob, 20, 4, 'rgba(255,212,107,0.7)');
-        } else {
-          r(ctx, 8, -21 + bob, 28, 6, '#ffe082');
-          r(ctx, 14, -24 + bob, 22, 3, '#ff4338');
-        }
-      } else if (p.state === 'parry') {
-        // Raised brass-kettle shield arc ("KAVACH")
-        r(ctx, 7, -27 + bob, 4, 20, '#ffd46b');
-        r(ctx, 10, -25 + bob, 3, 16, '#fff6cc');
-        r(ctx, 12, -22 + bob, 2, 10, '#6bf7ea');
-      } else if (p.state === 'detonate') {
-        // Red rubber-stamp detonation fist
-        r(ctx, 7, -26 + bob, 14, 14, '#e62235');
-        r(ctx, 10, -23 + bob, 8, 8, '#ffd46b');
-      } else {
-        // Resting blade over shoulder/side
-        r(ctx, -10, -17 + bob, 4, 10, '#b8b2a8');
-        r(ctx, -10, -19 + bob, 4, 3, '#e62e3d');
-      }
-
-      // Haldi heal aura
-      if (p.state === 'heal') {
-        ctx.strokeStyle = '#ffd95e';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = step === 2 ? '#c8282b' : '#efe2c6';
+        ctx.lineWidth = step === 2 ? 6 : 4;
         ctx.beginPath();
-        ctx.arc(0, -17 + bob, 14 + Math.sin(t * 20) * 2, 0, Math.PI * 2);
+        if (step === 0) ctx.arc(6, -18 + breathe, 24, -0.7, 0.5);
+        else if (step === 1) ctx.arc(6, -16 + breathe, 26, -1.2, 0.15);
+        else ctx.arc(8, -19 + breathe, 30, -0.9, 0.65);
         ctx.stroke();
+        ctx.strokeStyle = '#ffd46b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (p.state === 'parry') {
+        // Raised Kavach brass-rimmed chai-strainer arc
+        ctx.strokeStyle = '#f7fff8'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(5, -20 + breathe, 14, -1.0, 1.0); ctx.stroke();
+        ctx.strokeStyle = '#ffd46b'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(3, -20 + breathe, 12, -0.9, 0.9); ctx.stroke();
+      } else if (p.state === 'detonate') {
+        ctx.fillStyle = '#c8282b'; ctx.strokeStyle = '#efe2c6'; ctx.lineWidth = 2;
+        ctx.fillRect(8, -28 + breathe, 13, 13);
+        ctx.strokeRect(8, -28 + breathe, 13, 13);
       }
 
+      if (p.state === 'heal') {
+        ctx.strokeStyle = '#ffd452'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -18 + breathe, 15 + Math.sin(t * 20) * 2, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      ctx.restore();
       ctx.restore();
     },
 

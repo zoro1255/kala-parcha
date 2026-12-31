@@ -310,16 +310,16 @@ window.KP = window.KP || {};
     return KP.getRoomDef('bazaar:tapri', save);
   };
 
-  // Dialogue builder: rich dark-comic English sprinkled with Hindi, reacting to age, deaths, choices!
+  // Dialogue builder: zero-plot-hole lore tying Earth's Tapri #04 lease, school uniform, tie, strainer & Haldi flask together!
   KP.getIntroDialogue = function (save) {
     var cn = KP.formatCaseNumber(save.deaths, save.age);
     return {
       chime: true,
       lines: [
-        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Yatri kripya dhyan dein... File ' + cn + ' is now overdue. Shadow seized as collateral.' },
-        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 290, text: 'Kaa-kaa! Nothing personal, Jhingur. Expired shadows close my century audit before Pralaya.' },
-        { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Arre?! Give it back, beak-babu! Without a shadow even the tapri stray dogs ignore me.' },
-        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 290, text: 'Clear two zonal seals — Yaksha and Chappali — then meet me on the Roof. Oh, and every death jumps Patal ten years forward!' }
+        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Yatri kripya dhyan dein... File ' + cn + ' activated. Heir of Earth Tapri #04 arrived via culvert rift.' },
+        { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Wait — my school tie wrapped my wrist? And the knocked-over chai-strainer turned into a blade?! Mom\'s turmeric flask is still in my bag!' },
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 290, text: 'Collateral Clause, boy. Your great-grandfather mortgaged Tapri #04\'s lease for 100 years — due at sunset on your 14th birthday.' },
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 290, text: 'Your shadow stays with me until two department seals clear: Yaksha (Audit Gate) and Chappali (Grievance Court). Every death files a 10-year TAREEKH adjournment!' }
       ]
     };
   };
@@ -333,25 +333,25 @@ window.KP = window.KP || {};
       if (age >= 80) {
         return {
           lines: [
-            { who: 'chaiwala', name: 'CHOTU III (GRANDSON)', tone: 450, text: 'Arre Jhingur-dada? My grandpa swore a shadowless boy still owes Rs. 12 for cutting chai.' },
-            { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Twelve rupees?! Wait — how many decades has he been keeping that tab?' },
-            { who: 'chaiwala', name: 'CHOTU III (GRANDSON)', tone: 450, text: 'With interest it is 400 karma. Rest at the Tapri? Or pay +10 years Tatkal fast-forward to rot locks faster.' }
+            { who: 'chaiwala', name: 'CHOTU III (GRANDSON)', tone: 450, text: 'Arre Jhingur! My grandpa kept Earth Tapri #04\'s reflection open through all these adjournments — and still logged Rs. 12 for your birthday chai.' },
+            { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Wait — I stayed fourteen while eighty years passed here?!' },
+            { who: 'chaiwala', name: 'CHOTU III (GRANDSON)', tone: 450, text: 'That\'s the TAREEKH clause: your file freezes your body, Patal eats the decades. Sip here to refill mom\'s Haldi flask, or pull Tatkal +10y.' }
           ]
         };
       }
       if (age >= 40) {
         return {
           lines: [
-            { who: 'chaiwala', name: 'CHAI-WALA (ELDER)', tone: 340, text: 'Beta, my knees sound like staplers now. You died ' + deaths + ' times and the milk price doubled!' },
-            { who: 'chaiwala', name: 'CHAI-WALA (ELDER)', tone: 340, text: 'Use E at the Tapri kettle to refill Haldi, or pull Tatkal +10 years if Sarkari babus keep stalling your file.' }
+            { who: 'chaiwala', name: 'CHAI-WALA (ELDER)', tone: 340, text: 'This Tapri is Earth\'s mirror, beta. Every 10-year adjournment you triggered (' + deaths + ' deaths) aged me while you barely grew a scratch!' },
+            { who: 'chaiwala', name: 'CHAI-WALA (ELDER)', tone: 340, text: 'Refill your Haldi flask at the kettle, or pull Tatkal +10y if Sarkari clerks keep stalling your door.' }
           ]
         };
       }
       return {
         chime: !save.flags.metChaiwala,
         lines: [
-          { who: 'chaiwala', name: 'CHAI-WALA', tone: 390, text: 'Oi Jhingur! That sarkari crow took your shadow AND forgot to pay for bun-maska. Case ' + cn + '.' },
-          { who: 'chaiwala', name: 'CHAI-WALA', tone: 390, text: 'White glint = Parry with K (Kavach). Red flash = dodge or jump! Stamp Thappa marks, then slam U to CANCEL them!' }
+          { who: 'chaiwala', name: 'SHARMA-JI (REFLECTION)', tone: 390, text: 'Jhingur! You dove right through the culvert puddle after Kaga! Good news: your great-grandpa\'s Tapri #04 reflection anchored you here.' },
+          { who: 'chaiwala', name: 'SHARMA-JI (REFLECTION)', tone: 390, text: 'Case ' + cn + ': Parry white glints with K (Kavach), dodge red flashes! Stamp Thappa seals and slam U to CANCEL — whiffing U backdates +1 year!' }
         ]
       };
     }
@@ -360,7 +360,7 @@ window.KP = window.KP || {};
       return {
         openShop: true,
         lines: [
-          { who: 'engineer', name: 'JUGAAD ENGINEER', tone: 360, text: age >= 60 ? 'My joints are rusted brass, beta, still better warranty than Patal railways. Spend karma?' : 'Arre! Got spare karma? I weld kettle-guards, red ink pads, and shady jugaad charms. Pick your upgrade!' }
+          { who: 'engineer', name: 'JUGAAD ENGINEER', tone: 360, text: age >= 60 ? 'Even my goggles rusted across your adjournments, beta. Bring karma — I tune that strainer-blade and brass Kavach rim.' : 'Smart schoolbag salvage! I weld brass rims onto chai-strainers, re-ink court stamps, and tune Haldi vials. Spend karma?' }
         ]
       };
     }
@@ -370,11 +370,11 @@ window.KP = window.KP || {};
       if (!save.flags.metAuntie) {
         return {
           lines: [
-            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: age >= 50 ? 'Haan bhai, still wandering without a shadow? Sharma-ji\'s son already got promoted to Yama clerk!' : 'Arre Jhingur! I heard you scored 42% in maths AND lost your shadow to a government crow.' },
-            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Listen: the Rangoli lock below gives a Kalava thread (+20% karma). Want the real Baoli bell order?',
+            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: age >= 50 ? 'Haan bhai, still chasing your great-grandfather\'s lease? Half a century of stalled appeals down below!' : 'Arre, the schoolboy from Tapri #04! Kaga seized your shadow on the dot — every unpaid lease ends up in Chappali\'s grievance stack.' },
+            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'The Rangoli shrine above yields a Kalava thread (+20% karma). Want the Baoli valve bell sequence?',
               choices: [
                 { label: 'Yes, tell me Auntie!', result: 'baoli_hint' },
-                { label: 'No, save the roast.', result: 'auntie_snark' }
+                { label: 'No, I\'ll listen myself.', result: 'auntie_snark' }
               ]
             }
           ]
@@ -382,7 +382,7 @@ window.KP = window.KP || {};
       }
       return {
         lines: [
-          { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Sarkari Door clears after 30 years — die, Tatkal-skip, or hit the hidden shelf lever!' }
+          { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Sarkari Door clears after 30 years — adjournments, Tatkal-skip, or the upper-shelf lever!' }
         ]
       };
     }
@@ -396,8 +396,8 @@ window.KP = window.KP || {};
       return {
         chime: true,
         lines: [
-          { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Yatri kripya dhyan dein... Token 001 please report to Gate-Inspector Yaksha.' },
-          { who: 'yaksha', name: 'INSPECTOR YAKSHA', tone: 210, text: age >= 60 ? 'Thirty? Sixty years late?! Even my ledger got termites! Still, no shadow — no entry!' : 'Signature missing! Stamp missing! Ring that overhead brass bell if you think you can disrupt my audit!' }
+          { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Yatri kripya dhyan dein... Collateral Heir of Tapri #04 report to Audit Gate — Inspector Yaksha.' },
+          { who: 'yaksha', name: 'INSPECTOR YAKSHA', tone: 210, text: age >= 60 ? 'Sixty years of adjournments?! Termites ate half the lease! Still, no department stamp — no Roof exit!' : 'First signature required to release your shadow: Audit Gate clearance! Ring the brass gate bell if you dare interrupt my docket!' }
         ]
       };
     }
@@ -405,16 +405,16 @@ window.KP = window.KP || {};
       return {
         chime: true,
         lines: [
-          { who: 'chappali', name: 'CHAPPALI RAKSHASI', tone: 460, text: 'Oh ho! The famous 42%-in-maths boy! I can parry excuses faster than your dad swings slippers.' },
-          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'It was 43% with grace marks! Watch me reflect that Bata missile right back!' }
+          { who: 'chappali', name: 'GRIEVANCE INSPECTOR CHAPPALI', tone: 460, text: 'Your family\'s lease appeal sat in my flooded Baoli for a century! Every rejected petition becomes a flying chappal!' },
+          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Then stamp my second clearance — I\'m deflecting every last appeal right back at you!' }
         ]
       };
     }
     return {
       chime: true,
       lines: [
-        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Final boarding call for ' + (age >= 100 ? 'PRALAYA EXPRESS.' : 'OUTWARD TATKAL.') },
-        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 270, text: age >= 100 ? 'A hundred years! Pralaya is cracking the roof tiles. Your upgrades are now my audit tools!' : (age >= 50 ? 'Half a century burned, Jhingur. Your shadow fits me nicely now!' : 'Under fifty years? Impressive speed. Let us see whose signature stays on the warrant!') }
+        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Final boarding call for ' + (age >= 100 ? 'PRALAYA EXPRESS.' : 'EARTH CULVERT RETURN.') },
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 270, text: age >= 100 ? 'A hundred years of adjournments — Pralaya cracks the roof! Your own rogue upgrades now guard your shadow!' : (age >= 50 ? 'Two seals cleared, half a century burned. Your great-grandfather\'s lease ends here!' : 'Under fifty years? Both seals cleared cleanly. Come claim your shadow before sunset closes on Earth!') }
       ]
     };
   };

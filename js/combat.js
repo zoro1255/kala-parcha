@@ -800,8 +800,8 @@ window.KP = window.KP || {};
         }
       } else if (b.bossId === 'chappali') {
         if (b.moveIdx === 2) {
-          // Red-flash gossip shockwave (must jump!)
-          this.addPop(game, bx, b.y - 10, 'SHARMA-JI KA BETA!', '#ff5964', 1.0);
+          // Red-flash rejected-appeal shockwave (must jump!)
+          this.addPop(game, bx, b.y - 10, 'APPEAL REJECTED!', '#ff5964', 1.0);
           game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 28, h: 28, vx: -225, vy: 0, dmg: 20, unparryable: true, life: 2.0 });
           game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 28, h: 28, vx: 225, vy: 0, dmg: 20, unparryable: true, life: 2.0 });
           KP.audio.playDangerFlash();

@@ -44,6 +44,10 @@ On-screen glyphs swap automatically when a gamepad sends input. Browsers only ex
 3. **Stepwell Depths**: **Baoli Sluice Valves** (bell-tone hint order: `HIGH (2) → MID (1) → LOW (3)` → drains basin for **Nimbu-Mirchi**), **Diya Mirrors** (rotate all 4 brass lamps to lit), **Boss 2: Chappali, the Slipper Rakshasi**.
 4. **Roof of the World**: Final bridge & **Boss 3: Kaga, the Collector** (mirrors your moveset; Phase 3 uses your upgrades against you; **3 endings** based on world age: `<50y` Good, `50–99y` Bittersweet, `100+y` Pralaya).
 
+## Credits & Third-Party Assets
+- **Ink & cotton-rag paper textures** (`assets/textures/ink.png`, `assets/textures/paper.jpg`): adapted from **Stray Ink** by **Ayeaka** (`https://ayeaka.itch.io/stray-ink`), licensed under **CC BY-SA 4.0** (cropped/recolored/downscaled for web performance). Adapted texture files are shared under CC BY-SA 4.0.
+- All code, dialogue, WebAudio synthesis, and procedural character/world art are original to this project.
+
 ## Technical Details
 - Pure HTML + CSS + vanilla JS (`index.html`, `styles.css`, `js/*.js`).
 - Internal canvas resolution `640×360`, integer-scaled with `imageSmoothingEnabled = false`.

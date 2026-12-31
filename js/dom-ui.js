@@ -155,6 +155,16 @@ window.KP = window.KP || {};
       ov.innerHTML = '';
       ov.className = 'ui-overlay hidden';
 
+      if (g.mode === 'cutscene' && KP.cutscene) {
+        ov.className = 'ui-overlay dialogue-layer';
+        var cbar = document.createElement('div');
+        cbar.className = 'dialogue-actions';
+        cbar.appendChild(this._btn('Next Scene ▸', 'selected', function () { KP.cutscene.advanceScene(); }));
+        cbar.appendChild(this._btn('Skip Cutscene', '', function () { KP.cutscene.skip(); }));
+        ov.appendChild(cbar);
+        return;
+      }
+
       if (g.mode === 'title') {
         ov.className = 'ui-overlay title-layer';
         var startBtn = this._btn(
