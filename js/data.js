@@ -1,0 +1,432 @@
+/* KALA PARCHA - World rooms, decade geometry, NPC scripts, upgrades, totkas, and bosses */
+window.KP = window.KP || {};
+
+(function (KP) {
+  'use strict';
+
+  KP.SKILLS = [
+    { id: 'parryWindow', name: 'Brass Kavach Rim', max: 2, costs: [75, 160], desc: '+35ms parry window per rank.' },
+    { id: 'tikaCap', name: 'Carbon Ink Pad', max: 2, costs: [80, 175], desc: '+2 max Thappa seals on foes.' },
+    { id: 'detonateDmg', name: 'Heavy Red Stamp', max: 2, costs: [90, 190], desc: '+30% CANCELLED detonation burst.' },
+    { id: 'dashCd', name: 'Oiled Chappal Strap', max: 1, costs: [110], desc: '-27% Lunge (dash) cooldown.' },
+    { id: 'healCharges', name: 'Extra Haldi Vial', max: 2, costs: [100, 220], desc: '+1 Haldi flask charge per tapri.' },
+    { id: 'karmaGain', name: 'Baksheesh Ledger', max: 1, costs: [120], desc: '+25% karma from all kills & seals.' },
+    { id: 'maxHp', name: 'Iron Chai Kettle', max: 1, costs: [130], desc: '+30 max HP.' },
+    { id: 'shadowSense', name: 'Torn-Edge Sense', max: 1, costs: [150], desc: '+25ms perfect parry + bonus echo karma.' }
+  ];
+
+  KP.TOTKAS = [
+    { id: 'nimbu_mirchi', name: 'Nimbu-Mirchi', desc: 'Thorns reflect 18 dmg when hit or parrying.', loc: 'Stepwell Depths (Baoli basin)' },
+    { id: 'nazar_battu', name: 'Nazar Battu', desc: 'Reduces unparryable red-flash damage by 35%.', loc: 'Sarkari Underworld (high shelf)' },
+    { id: 'kalava', name: 'Kalava Thread', desc: '+20% karma gain from defeated enemies.', loc: 'Sunken Bazaar (Rangoli shrine)' }
+  ];
+
+  KP.BOSS_NAMES = {
+    yaksha: 'GATE-INSPECTOR YAKSHA',
+    chappali: 'CHAPPALI, SLIPPER RAKSHASI',
+    kaga: 'KAGA, THE COLLECTOR'
+  };
+
+  // Rooms builder — evaluated with current `save` so decade geometry physically changes!
+  KP.getRoomDef = function (roomKey, save) {
+    var age = save ? save.age : 0;
+    var p = save ? save.puzzles : {};
+    var bosses = save ? save.bossesDefeated : {};
+
+    if (roomKey === 'bazaar:tapri') {
+      var solids = [
+        { x: 0, y: 300, w: 960, h: 60 },      // main ground
+        { x: 240, y: 244, w: 120, h: 12 },    // awning ledge
+        { x: 420, y: 210, w: 110, h: 12 },    // signboard catwalk
+        { x: 590, y: 248, w: 130, h: 12 }     // stacked crates
+      ];
+      // True decade geometry: crumbling flyover pillar drops a walkable shortcut bridge at age >= 30!
+      if (age >= 30) {
+        solids.push({ x: 350, y: 162, w: 160, h: 12, label: 'FALLEN FLYOVER' });
+      }
+      if (age >= 60) {
+        solids.push({ x: 540, y: 185, w: 90, h: 12, label: 'RUBBLE STEP' });
+      }
+      return {
+        area: 'bazaar',
+        name: age >= 100 ? 'Bazaar of Ash' : (age >= 40 ? 'Rusted Tapri Lane' : 'Sunken Bazaar — Tapri'),
+        width: 960,
+        solids: solids,
+        tapri: { x: 125, y: 300 },
+        npcs: [
+          { id: 'chaiwala', name: age >= 80 ? 'Chotu III (Grandson)' : (age >= 40 ? 'Chai-wala (Elder)' : 'Chai-wala'), x: 184, y: 300 },
+          { id: 'engineer', name: 'Jugaad Engineer', x: 295, y: 300 }
+        ],
+        doors: [
+          { x: 30, y: 236, w: 42, h: 64, to: 'roof:gate', tx: 80, ty: 268, label: 'ROOF GATE', reqBosses: ['yaksha', 'chappali'] },
+          { x: 902, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 76, ty: 268, label: 'GULLY →' }
+        ],
+        enemies: [
+          { id: 1, type: 'traffic_cop', x: 560, y: 256, patrol: [470, 740] },
+          { id: 2, type: 'crow_scout', x: 760, y: 175, patrol: [620, 860] }
+        ],
+        props: [
+          { kind: 'banner', x: 560, y: 102, text: age >= 60 ? 'SALE: 1996 PRICES' : 'TATKAL EXIT →' },
+          { kind: 'puddle', x: 410, y: 298, w: 92, dried: age >= 40 },
+          { kind: 'pillar', x: 382, y: 118, broken: age >= 30 }
+        ],
+        pickups: age >= 30 && !save.flags.secretCoupon ? [
+          { id: 'coupon_bazaar', kind: 'karma', amount: 85, x: 425, y: 142, label: 'EXPIRED COUPON' }
+        ] : []
+      };
+    }
+
+    if (roomKey === 'bazaar:gully') {
+      var solidsG = [
+        { x: 0, y: 300, w: 960, h: 60 },
+        { x: 190, y: 232, w: 120, h: 12 },
+        { x: 410, y: 196, w: 140, h: 12 },
+        { x: 640, y: 238, w: 130, h: 12 }
+      ];
+      if (age >= 50) {
+        solidsG.push({ x: 315, y: 158, w: 90, h: 12, label: 'WARPED BALCONY' });
+      }
+      return {
+        area: 'bazaar',
+        name: age >= 100 ? 'Ghost Gully' : 'Rangoli Gully',
+        width: 960,
+        solids: solidsG,
+        npcs: [
+          { id: 'auntie', name: 'Gossip Auntie', x: 245, y: 232 }
+        ],
+        doors: [
+          { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:tapri', tx: 860, ty: 268, label: '← TAPRI' },
+          { x: 465, y: 236, w: 44, h: 64, to: 'stepwell:baoli', tx: 76, ty: 268, label: 'STEPWELL ↓' },
+          { x: 900, y: 236, w: 42, h: 64, to: 'sarkari:lobby', tx: 76, ty: 268, label: 'SARKARI →' }
+        ],
+        enemies: [
+          { id: 10, type: 'stamp_clerk', x: 430, y: 260, patrol: [330, 580] },
+          { id: 11, type: 'auntie', x: 705, y: 256, patrol: [620, 820] },
+          { id: 12, type: 'traffic_cop', x: 790, y: 256, patrol: [680, 870] }
+        ],
+        puzzle: { kind: 'rangoli', x: 480, y: 196 },
+        props: [
+          { kind: 'banner', x: 730, y: 112, text: 'WAITLIST: 4,09,112' }
+        ],
+        pickups: p.rangoliSolved && save.foundTotkas.indexOf('kalava') < 0 ? [
+          { id: 'totka_kalava', kind: 'totka', totkaId: 'kalava', x: 480, y: 172, label: 'KALAVA THREAD' }
+        ] : []
+      };
+    }
+
+    if (roomKey === 'sarkari:lobby') {
+      var solidsS = [
+        { x: 0, y: 300, w: 960, h: 60 },
+        { x: 160, y: 240, w: 120, h: 12 },    // file cabinet
+        { x: 310, y: 186, w: 120, h: 12 },    // upper shelf
+        { x: 520, y: 222, w: 140, h: 12 },    // counter overhang
+        { x: 700, y: 176, w: 140, h: 12 }     // Nazar Battu high shelf!
+      ];
+      // Decade geometry: stacked files slump into a ramp at age >= 30, and collapse to Nazar Battu at age >= 60!
+      if (age >= 30) {
+        solidsS.push({ x: 440, y: 262, w: 72, h: 12, label: 'SLUMPED FILES' });
+      }
+      if (age >= 60) {
+        solidsS.push({ x: 645, y: 214, w: 60, h: 12, label: 'PAPER RAMP' });
+      }
+      var sarkariOpen = age >= 30 || p.sarkariStamped;
+      return {
+        area: 'sarkari',
+        name: age >= 60 ? 'Ministry of Dust' : 'Sarkari Underworld — Lobby',
+        width: 960,
+        solids: solidsS,
+        tapri: { x: 112, y: 300 },
+        doors: [
+          { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 860, ty: 268, label: '← GULLY' },
+          {
+            x: 882, y: 224, w: 54, h: 76, to: 'sarkari:yaksha', tx: 76, ty: 268,
+            label: sarkariOpen ? 'STAMPED! →' : '30 YR WAIT',
+            sarkariDoor: true,
+            locked: !sarkariOpen
+          }
+        ],
+        enemies: [
+          { id: 20, type: 'stamp_clerk', x: 380, y: 260, patrol: [260, 560] },
+          { id: 21, type: 'traffic_cop', x: 610, y: 256, patrol: [480, 810] },
+          { id: 22, type: 'stamp_clerk', x: 760, y: 260, patrol: [620, 850] }
+        ],
+        puzzle: { kind: 'sarkari_lever', x: 365, y: 186 },
+        props: [
+          { kind: 'file_stack', x: 470, y: 300, h: age >= 30 ? 38 : 74 },
+          { kind: 'banner', x: 560, y: 102, text: sarkariOpen ? 'FILE: APPROVED' : 'LUNCH BREAK TILL 2026' }
+        ],
+        pickups: save.foundTotkas.indexOf('nazar_battu') < 0 ? [
+          { id: 'totka_nazar', kind: 'totka', totkaId: 'nazar_battu', x: 768, y: 152, label: 'NAZAR BATTU' }
+        ] : []
+      };
+    }
+
+    if (roomKey === 'sarkari:yaksha') {
+      return {
+        area: 'sarkari',
+        name: 'Audit Gate — Yaksha',
+        width: 640,
+        bossRoom: 'yaksha',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 110, y: 222, w: 100, h: 12 },
+          { x: 430, y: 222, w: 100, h: 12 }
+        ],
+        bell: { x: 320, y: 158 }, // Hit or press E near bell to stagger Yaksha!
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'sarkari:lobby', tx: 830, ty: 268, label: '← LOBBY', bossLock: 'yaksha' }
+        ],
+        enemies: [],
+        props: [
+          { kind: 'banner', x: 320, y: 98, text: bosses.yaksha ? 'GATE PASSED' : 'TOKEN NO. 001' }
+        ]
+      };
+    }
+
+    if (roomKey === 'stepwell:baoli') {
+      var waterLevel = p.baoliSolved ? 296 : (264 - (p.baoliOrder ? p.baoliOrder.length * 4 : 0));
+      var solidsB = [
+        { x: 0, y: 300, w: 960, h: 60 },
+        { x: 175, y: 234, w: 110, h: 12 },
+        { x: 320, y: 196, w: 100, h: 12 },
+        { x: 460, y: 234, w: 110, h: 12 },
+        { x: 640, y: 220, w: 140, h: 12 }
+      ];
+      return {
+        area: 'stepwell',
+        name: age >= 50 ? 'Dried Baoli Depths' : 'Stepwell Depths — Baoli',
+        width: 960,
+        solids: solidsB,
+        waterY: age >= 70 ? 298 : waterLevel,
+        tapri: { x: 110, y: 300 },
+        doors: [
+          { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 465, ty: 268, label: '↑ GULLY' },
+          {
+            x: 890, y: 236, w: 46, h: 64, to: 'stepwell:chappali', tx: 76, ty: 268,
+            label: p.diyaSolved ? 'VAULT →' : '4 LAMPS LOCKED',
+            locked: !p.diyaSolved
+          }
+        ],
+        enemies: [
+          { id: 30, type: 'vetal', x: 390, y: 264, patrol: [260, 560] },
+          { id: 31, type: 'crow_scout', x: 540, y: 150, patrol: [400, 740] },
+          { id: 32, type: 'vetal', x: 750, y: 264, patrol: [620, 860] }
+        ],
+        baoliValves: [
+          { id: 1, x: 230, y: 234, tone: 523, label: 'MID' },
+          { id: 2, x: 370, y: 196, tone: 784, label: 'HIGH' },
+          { id: 3, x: 515, y: 234, tone: 392, label: 'LOW' }
+        ],
+        diyaMirrors: [
+          { idx: 0, x: 640, y: 280 },
+          { idx: 1, x: 695, y: 220 },
+          { idx: 2, x: 750, y: 220 },
+          { idx: 3, x: 810, y: 280 }
+        ],
+        pickups: (p.baoliSolved || age >= 70) && save.foundTotkas.indexOf('nimbu_mirchi') < 0 ? [
+          { id: 'totka_nimbu', kind: 'totka', totkaId: 'nimbu_mirchi', x: 370, y: 274, label: 'NIMBU-MIRCHI' }
+        ] : []
+      };
+    }
+
+    if (roomKey === 'stepwell:chappali') {
+      return {
+        area: 'stepwell',
+        name: 'Echo Court — Chappali',
+        width: 640,
+        bossRoom: 'chappali',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 96, y: 220, w: 112, h: 12 },
+          { x: 432, y: 220, w: 112, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'stepwell:baoli', tx: 820, ty: 268, label: '← BAOLI', bossLock: 'chappali' }
+        ],
+        enemies: [],
+        props: [
+          { kind: 'banner', x: 320, y: 98, text: bosses.chappali ? 'PASSED WITH GRACE MARKS' : 'SHOW REPORT CARD' }
+        ]
+      };
+    }
+
+    if (roomKey === 'roof:gate') {
+      var solidsR = [
+        { x: 0, y: 300, w: 840, h: 60 },
+        { x: 230, y: 238, w: 120, h: 12 },
+        { x: 420, y: 196, w: 130, h: 12 },
+        { x: 610, y: 238, w: 110, h: 12 }
+      ];
+      if (age >= 100) {
+        solidsR.push({ x: 340, y: 150, w: 100, h: 12, label: 'PRALAYA SHARD' });
+      }
+      return {
+        area: 'roof',
+        name: age >= 100 ? 'PRALAYA BRIDGE' : 'Roof of the World',
+        width: 840,
+        solids: solidsR,
+        tapri: { x: 120, y: 300 },
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'bazaar:tapri', tx: 84, ty: 268, label: '← TAPRI' },
+          { x: 778, y: 236, w: 42, h: 64, to: 'roof:kaga', tx: 78, ty: 268, label: 'AUDIT →' }
+        ],
+        enemies: [
+          { id: 40, type: 'crow_scout', x: 340, y: 162, patrol: [220, 560] },
+          { id: 41, type: 'vetal', x: 520, y: 264, patrol: [380, 700] },
+          { id: 42, type: 'auntie', x: 670, y: 256, patrol: [540, 760] }
+        ],
+        props: [
+          { kind: 'banner', x: 420, y: 104, text: age >= 100 ? 'AUDIT OVERDUE' : 'TATKAL EXIT →' }
+        ]
+      };
+    }
+
+    if (roomKey === 'roof:kaga') {
+      return {
+        area: 'roof',
+        name: age >= 100 ? 'PRALAYA AUDIT ARENA' : 'Shadow Court — Kaga',
+        width: 640,
+        bossRoom: 'kaga',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 88, y: 224, w: 104, h: 12 },
+          { x: 448, y: 224, w: 104, h: 12 },
+          { x: 268, y: 164, w: 104, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'roof:gate', tx: 720, ty: 268, label: '← BRIDGE', bossLock: 'kaga' }
+        ],
+        enemies: [],
+        props: [
+          { kind: 'banner', x: 320, y: 98, text: age >= 100 ? 'FINAL NOTICE' : 'CASE CLOSURE' }
+        ]
+      };
+    }
+
+    return KP.getRoomDef('bazaar:tapri', save);
+  };
+
+  // Dialogue builder: rich dark-comic English sprinkled with Hindi, reacting to age, deaths, choices!
+  KP.getIntroDialogue = function (save) {
+    var cn = KP.formatCaseNumber(save.deaths, save.age);
+    return {
+      chime: true,
+      lines: [
+        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Yatri kripya dhyan dein... File ' + cn + ' is now overdue. Shadow seized as collateral.' },
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 290, text: 'Kaa-kaa! Nothing personal, Jhingur. Expired shadows close my century audit before Pralaya.' },
+        { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Arre?! Give it back, beak-babu! Without a shadow even the tapri stray dogs ignore me.' },
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 290, text: 'Clear two zonal seals — Yaksha and Chappali — then meet me on the Roof. Oh, and every death jumps Patal ten years forward!' }
+      ]
+    };
+  };
+
+  KP.getNpcDialogue = function (npcId, save) {
+    var age = save.age;
+    var deaths = save.deaths;
+    var cn = KP.formatCaseNumber(deaths, age);
+
+    if (npcId === 'chaiwala') {
+      if (age >= 80) {
+        return {
+          lines: [
+            { who: 'chaiwala', name: 'CHOTU III (GRANDSON)', tone: 450, text: 'Arre Jhingur-dada? My grandpa swore a shadowless boy still owes Rs. 12 for cutting chai.' },
+            { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Twelve rupees?! Wait — how many decades has he been keeping that tab?' },
+            { who: 'chaiwala', name: 'CHOTU III (GRANDSON)', tone: 450, text: 'With interest it is 400 karma. Rest at the Tapri? Or pay +10 years Tatkal fast-forward to rot locks faster.' }
+          ]
+        };
+      }
+      if (age >= 40) {
+        return {
+          lines: [
+            { who: 'chaiwala', name: 'CHAI-WALA (ELDER)', tone: 340, text: 'Beta, my knees sound like staplers now. You died ' + deaths + ' times and the milk price doubled!' },
+            { who: 'chaiwala', name: 'CHAI-WALA (ELDER)', tone: 340, text: 'Use E at the Tapri kettle to refill Haldi, or pull Tatkal +10 years if Sarkari babus keep stalling your file.' }
+          ]
+        };
+      }
+      return {
+        chime: !save.flags.metChaiwala,
+        lines: [
+          { who: 'chaiwala', name: 'CHAI-WALA', tone: 390, text: 'Oi Jhingur! That sarkari crow took your shadow AND forgot to pay for bun-maska. Case ' + cn + '.' },
+          { who: 'chaiwala', name: 'CHAI-WALA', tone: 390, text: 'White glint = Parry with K (Kavach). Red flash = dodge or jump! Stamp Thappa marks, then slam U to CANCEL them!' }
+        ]
+      };
+    }
+
+    if (npcId === 'engineer') {
+      return {
+        openShop: true,
+        lines: [
+          { who: 'engineer', name: 'JUGAAD ENGINEER', tone: 360, text: age >= 60 ? 'My joints are rusted brass, beta, still better warranty than Patal railways. Spend karma?' : 'Arre! Got spare karma? I weld kettle-guards, red ink pads, and shady jugaad charms. Pick your upgrade!' }
+        ]
+      };
+    }
+
+    if (npcId === 'auntie') {
+      save.npcMemory.auntieRoasts = (save.npcMemory.auntieRoasts || 0) + 1;
+      if (!save.flags.metAuntie) {
+        return {
+          lines: [
+            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: age >= 50 ? 'Haan bhai, still wandering without a shadow? Sharma-ji\'s son already got promoted to Yama clerk!' : 'Arre Jhingur! I heard you scored 42% in maths AND lost your shadow to a government crow.' },
+            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Listen: the Rangoli lock below gives a Kalava thread (+20% karma). Want the real Baoli bell order?',
+              choices: [
+                { label: 'Yes, tell me Auntie!', result: 'baoli_hint' },
+                { label: 'No, save the roast.', result: 'auntie_snark' }
+              ]
+            }
+          ]
+        };
+      }
+      return {
+        lines: [
+          { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Sarkari Door clears after 30 years — die, Tatkal-skip, or hit the hidden shelf lever!' }
+        ]
+      };
+    }
+
+    return null;
+  };
+
+  KP.getBossIntro = function (bossId, save) {
+    var age = save.age;
+    if (bossId === 'yaksha') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Yatri kripya dhyan dein... Token 001 please report to Gate-Inspector Yaksha.' },
+          { who: 'yaksha', name: 'INSPECTOR YAKSHA', tone: 210, text: age >= 60 ? 'Thirty? Sixty years late?! Even my ledger got termites! Still, no shadow — no entry!' : 'Signature missing! Stamp missing! Ring that overhead brass bell if you think you can disrupt my audit!' }
+        ]
+      };
+    }
+    if (bossId === 'chappali') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'chappali', name: 'CHAPPALI RAKSHASI', tone: 460, text: 'Oh ho! The famous 42%-in-maths boy! I can parry excuses faster than your dad swings slippers.' },
+          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'It was 43% with grace marks! Watch me reflect that Bata missile right back!' }
+        ]
+      };
+    }
+    return {
+      chime: true,
+      lines: [
+        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Final boarding call for ' + (age >= 100 ? 'PRALAYA EXPRESS.' : 'OUTWARD TATKAL.') },
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 270, text: age >= 100 ? 'A hundred years! Pralaya is cracking the roof tiles. Your upgrades are now my audit tools!' : (age >= 50 ? 'Half a century burned, Jhingur. Your shadow fits me nicely now!' : 'Under fifty years? Impressive speed. Let us see whose signature stays on the warrant!') }
+      ]
+    };
+  };
+
+  KP.getEndingChoiceDialogue = function (save) {
+    return {
+      chime: true,
+      lines: [
+        { who: 'kaga', name: 'KAGA, COLLECTOR', tone: 260, text: 'Kaa... you broke my stamp. Take the shadow, Jhingur. One last form before the gate stamps shut:' },
+        { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Select closure option for ' + KP.formatCaseNumber(save.deaths, save.age) + ':',
+          choices: [
+            { label: 'Take shadow & run home', result: 'ending_escape' },
+            { label: 'Burn the audit ledger', result: 'ending_burn' }
+          ]
+        }
+      ]
+    };
+  };
+})(window.KP);

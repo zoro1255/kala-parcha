@@ -1,0 +1,989 @@
+/* KALA PARCHA - Fixed-timestep 60Hz loop, integer scaling, state orchestration */
+window.KP = window.KP || {};
+
+(function (KP) {
+  'use strict';
+
+  var Game = {
+    canvas: null,
+    ctx: null,
+    save: null,
+    mode: 'title', // title | play | dialogue | tapri | shop | rangoli | pause | montage | ending
+    prevMode: 'play',
+    blurPaused: false,
+    time: 0,
+    acc: 0,
+    lastTs: 0,
+    hitstop: 0,
+    shake: 0,
+    camX: 0,
+    roomKey: 'bazaar:tapri',
+    room: null,
+    player: null,
+    enemies: [],
+    boss: null,
+    projectiles: [],
+    particles: [],
+    popups: [],
+    stamps: [],
+    promptText: '',
+    bannerText: '',
+    bannerTimer: 0,
+    bellTimer: 0,
+    menuIdx: 0,
+    shopTab: 0,
+    resetArmed: false,
+    showPadDebug: false,
+    dialogue: null,
+    montage: null,
+    rangoli: null,
+    ending: null,
+
+    boot: function () {
+      var self = this;
+      KP.game = this;
+      this.canvas = document.getElementById('game');
+      this.ctx = this.canvas.getContext('2d');
+      this.ctx.imageSmoothingEnabled = false;
+
+      this.save = KP.loadSave();
+      KP.audio.init(this.save.muted);
+      KP.input.init(function () {
+        KP.audio.unlock();
+      });
+
+      this.resize();
+      window.addEventListener('resize', function () { self.resize(); });
+
+      // Auto-pause on tab blur / hidden
+      window.addEventListener('blur', function () {
+        if (self.mode === 'play') {
+          self.prevMode = 'play';
+          self.mode = 'pause';
+          self.blurPaused = true;
+          self.menuIdx = 0;
+        }
+      });
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden && self.mode === 'play') {
+          self.prevMode = 'play';
+          self.mode = 'pause';
+          self.blurPaused = true;
+          self.menuIdx = 0;
+        }
+      });
+
+      this.loadRoom(this.save.room ? this.save.area + ':' + this.save.room : 'bazaar:tapri', this.save.checkpointX, this.save.checkpointY);
+      this.lastTs = performance.now();
+      requestAnimationFrame(function (ts) { self.frame(ts); });
+    },
+
+    resize: function () {
+      // Integer-scale 640x360 to fit the window while preserving sharp pixels
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      var intScale = Math.floor(Math.min(vw / KP.W, vh / KP.H));
+      if (intScale >= 1) {
+        this.canvas.style.width = (KP.W * intScale) + 'px';
+        this.canvas.style.height = (KP.H * intScale) + 'px';
+      } else {
+        var fit = Math.min(vw / KP.W, vh / KP.H);
+        this.canvas.style.width = Math.floor(KP.W * fit) + 'px';
+        this.canvas.style.height = Math.floor(KP.H * fit) + 'px';
+      }
+      if (this.ctx) this.ctx.imageSmoothingEnabled = false;
+    },
+
+    loadRoom: function (roomKey, px, py) {
+      this.roomKey = roomKey;
+      var parts = roomKey.split(':');
+      this.save.area = parts[0];
+      this.save.room = parts[1];
+      this.save.unlockedRooms[roomKey] = true;
+      this.room = KP.getRoomDef(roomKey, this.save);
+
+      if (!this.player) {
+        this.player = KP.combat.createPlayer(px || 112, py || 268, this.save);
+      } else {
+        this.player.x = px !== undefined ? px : 80;
+        this.player.y = py !== undefined ? py : 268;
+        this.player.vx = 0;
+        this.player.vy = 0;
+        this.player.maxHp = KP.calcMaxHp(this.save);
+        this.player.hp = KP.clamp(this.player.hp, 1, this.player.maxHp);
+      }
+
+      this.enemies = [];
+      for (var i = 0; i < (this.room.enemies || []).length; i++) {
+        this.enemies.push(KP.combat.spawnEnemy(this.room.enemies[i], this.save.age));
+      }
+
+      // Spawn aggressive Shadow-Echo corpse holding dropped karma!
+      if (this.save.corpse && this.save.corpse.area + ':' + this.save.corpse.room === roomKey) {
+        this.enemies.push(KP.combat.spawnEnemy({
+          id: 999,
+          type: 'shadow_echo',
+          x: KP.clamp(this.save.corpse.x, 60, this.room.width - 80),
+          y: 266,
+          corpseKarma: this.save.corpse.karma,
+          habits: this.save.corpse.habits
+        }, this.save.age));
+      }
+
+      this.projectiles = [];
+      this.particles = [];
+      this.popups = [];
+      this.stamps = [];
+      this.boss = null;
+
+      if (this.room.bossRoom && !this.save.bossesDefeated[this.room.bossRoom]) {
+        this.boss = KP.combat.spawnBoss(this.room.bossRoom, this.save.age);
+        this.startDialogue(KP.getBossIntro(this.room.bossRoom, this.save));
+      }
+
+      this.camX = KP.clamp(this.player.x - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
+      this.showBanner(this.room.name);
+      KP.persistSave(this.save);
+    },
+
+    showBanner: function (text) {
+      this.bannerText = text;
+      this.bannerTimer = 2.1;
+    },
+
+    addKarma: function (amount) {
+      this.save.karma += amount;
+      this.save.totalKarmaEarned += amount;
+    },
+
+    startDialogue: function (dlg) {
+      if (!dlg || !dlg.lines || !dlg.lines.length) return;
+      this.dialogue = {
+        lines: dlg.lines,
+        index: 0,
+        shown: 0,
+        blipCount: 0,
+        choiceIdx: 0,
+        openShop: !!dlg.openShop
+      };
+      this.prevMode = this.mode === 'dialogue' ? 'play' : this.mode;
+      this.mode = 'dialogue';
+      KP.input.clearBuffers();
+      if (dlg.chime) KP.audio.playStationChime();
+    },
+
+    ringBell: function () {
+      if (this.bellTimer > 0) return;
+      this.bellTimer = 0.9;
+      KP.audio.playBell(523);
+      KP.combat.addPop(this, this.room.bell.x, this.room.bell.y - 12, 'DONG!', '#ffe082', 1.3);
+      this.shake = 6;
+      if (this.boss && this.boss.bossId === 'yaksha' && !this.boss.dead) {
+        this.boss.state = 'stagger';
+        this.boss.stateTimer = 2.6;
+        KP.combat.applyThappa(this, this.boss, 2);
+        KP.combat.addPop(this, this.boss.x + this.boss.w / 2, this.boss.y - 18, 'AUDIT INTERRUPTED!', '#75fff2', 1.15);
+      }
+    },
+
+    triggerAgingMontage: function (delta, title, afterFn) {
+      var oldAge = this.save.age;
+      this.save.age += delta;
+      var newAge = this.save.age;
+      var notes = [];
+      if (oldAge < 30 && newAge >= 30) {
+        notes.push('Sarkari Door processing completed (30 yrs elapsed)!');
+        notes.push('Bazaar flyover cracked open an upper shortcut!');
+        this.save.puzzles.sarkariStamped = true;
+      }
+      if (oldAge < 60 && newAge >= 60) {
+        notes.push('Collapsed file ramp opened path to Nazar Battu.');
+        notes.push('Bazaar & Sarkari entered Rust/Ruin era.');
+      }
+      if (oldAge < 80 && newAge >= 80) {
+        notes.push('Chotu III (Grandson) inherited the Chai Tapri!');
+      }
+      if (oldAge < 100 && newAge >= 100) {
+        notes.push('PRALAYA BEGINS — crimson ash falls, double-danger foes!');
+      }
+      if (notes.length === 0) {
+        notes.push('Decade palette shifted • NPC memories updated.');
+        notes.push('Enemies grew tougher & drop higher karma.');
+      }
+      KP.audio.playDeathGong();
+      this.montage = {
+        title: title,
+        delta: delta,
+        oldAge: oldAge,
+        newAge: newAge,
+        caseNo: KP.formatCaseNumber(this.save.deaths, newAge),
+        notes: notes,
+        timer: 3.1,
+        after: afterFn
+      };
+      this.mode = 'montage';
+      KP.persistSave(this.save);
+    },
+
+    triggerPlayerDeath: function () {
+      var self = this;
+      var dropped = this.save.karma;
+      if (dropped > 0) {
+        this.save.corpse = {
+          area: this.save.area,
+          room: this.save.room,
+          x: this.player.x,
+          y: this.player.y,
+          karma: dropped,
+          ageAtDeath: this.save.age,
+          habits: Object.assign({}, this.save.flags.lastHabits)
+        };
+        this.save.karma = 0;
+      }
+      this.save.deaths++;
+      this.save.caseCount++;
+
+      this.triggerAgingMontage(10, 'SHADOW FRACTURED — +10 YEARS', function () {
+        self.loadRoom(self.save.checkpointArea + ':' + self.save.checkpointRoom, self.save.checkpointX, self.save.checkpointY);
+        self.player.hp = KP.calcMaxHp(self.save);
+        self.player.maxHp = self.player.hp;
+        self.player.haldi = KP.calcMaxHaldi(self.save);
+        self.player.state = 'idle';
+        self.player.invuln = 1.2;
+        if (dropped > 0) {
+          self.showBanner('CORPSE ECHO HOLDS ' + dropped + ' KARMA');
+        }
+        self.mode = 'play';
+      });
+    },
+
+    onBossDefeated: function (bossId) {
+      this.save.bossesDefeated[bossId] = true;
+      this.addKarma(bossId === 'kaga' ? 400 : 220);
+      if (bossId === 'yaksha') {
+        this.save.doubleJump = true;
+        this.player.jumpsLeft = 2;
+        this.showBanner('UNLOCKED: VAYU CHHALANG (DOUBLE JUMP)!');
+        KP.audio.playUpgrade();
+      } else if (bossId === 'chappali') {
+        this.showBanner('CHAPPALI STAMPED! ROOF GATE UNLOCKED!');
+        KP.audio.playUpgrade();
+      } else if (bossId === 'kaga') {
+        KP.persistSave(this.save);
+        this.startDialogue(KP.getEndingChoiceDialogue(this.save));
+        return;
+      }
+      KP.persistSave(this.save);
+    },
+
+    showEnding: function (choice) {
+      var age = this.save.age;
+      var e;
+      if (age >= 100) {
+        e = {
+          tag: 'ENDING C — PRALAYA (100+ YEARS)',
+          title: 'CHIEF AUDITOR OF ASH',
+          color: '#ff4d5a',
+          lines: [
+            'The railway roof crumbles into crimson paper snow.',
+            'Your shadow is finally returned—wearing tiny reading glasses.',
+            'Patal names Jhingur Acting Deputy Collector until 2196.',
+            choice === 'ending_burn' ? 'You burn the ledger anyway. Nobody notices—it was in triplicate.' : 'You board the Pralaya Express. Chai is Rs. 9,500 a cup.'
+          ]
+        };
+      } else if (age < 50) {
+        e = {
+          tag: 'ENDING A — GOOD (<50 YEARS)',
+          title: 'FRESH INK, SHADOW HOME',
+          color: '#75fff2',
+          lines: [
+            'Before the century audit could rot Patal, Jhingur stamped Kaga out!',
+            'You sprint up the stairwell back to the morning chai tapri.',
+            'The chai-wala blinks: "Arre, gone two minutes and you grew a scar!"',
+            choice === 'ending_burn' ? 'The burned ledger rains ash-marigolds—waitlist cancelled forever!' : 'Your shadow snaps back to your heels, grumbling about knees.'
+          ]
+        };
+      } else {
+        e = {
+          tag: 'ENDING B — BITTERSWEET (50-99 YEARS)',
+          title: 'THE TATKAL RETURN',
+          color: '#ffd46b',
+          lines: [
+            'You finally step home—carrying decades of dust on your chappals.',
+            'The tapri still stands, run by the chai-wala\'s grandson.',
+            'He hands you cutting chai for free: "Grandpa kept your seat warm."',
+            choice === 'ending_burn' ? 'The burned waitlist lets three tired ghosts catch the last bus.' : 'Your shadow walks half a step behind, heavy with borrowed years.'
+          ]
+        };
+      }
+      this.ending = e;
+      this.save.flags.endingType = e.tag;
+      this.mode = 'ending';
+      KP.persistSave(this.save);
+    },
+
+    findInteractPrompt: function () {
+      var p = this.player;
+      var px = p.x + p.w / 2;
+      var py = p.y + p.h / 2;
+      var rm = this.room;
+
+      if (rm.tapri && Math.abs(px - rm.tapri.x) < 48 && Math.abs(py - 270) < 60) {
+        return { kind: 'tapri', text: '[E] Chai Tapri (Rest / Tatkal +10y)' };
+      }
+      if (rm.npcs) {
+        for (var n = 0; n < rm.npcs.length; n++) {
+          var npc = rm.npcs[n];
+          if (KP.dist(px, py, npc.x, npc.y - 16) < 42) {
+            return { kind: 'npc', obj: npc, text: '[E] Talk: ' + npc.name };
+          }
+        }
+      }
+      if (rm.pickups) {
+        for (var k = 0; k < rm.pickups.length; k++) {
+          var pk = rm.pickups[k];
+          if (KP.dist(px, py, pk.x, pk.y) < 38) {
+            return { kind: 'pickup', obj: pk, text: '[E] Take ' + pk.label };
+          }
+        }
+      }
+      if (rm.bell && KP.dist(px, py, rm.bell.x, rm.bell.y) < 64) {
+        return { kind: 'bell', text: '[E/J] Ring Gate Bell!' };
+      }
+      if (rm.puzzle && rm.puzzle.kind === 'rangoli' && !this.save.puzzles.rangoliSolved &&
+          KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 10) < 46) {
+        return { kind: 'rangoli', text: '[E] Solve Rangoli Lock' };
+      }
+      if (rm.puzzle && rm.puzzle.kind === 'sarkari_lever' && !this.save.puzzles.sarkariLeverUsed && this.save.age < 30 &&
+          KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
+        return { kind: 'lever', text: '[E] Pull Audit Time-Skip Lever (+30 yrs)' };
+      }
+      if (rm.baoliValves && !this.save.puzzles.baoliSolved) {
+        for (var v = 0; v < rm.baoliValves.length; v++) {
+          var bv = rm.baoliValves[v];
+          if (KP.dist(px, py, bv.x, bv.y - 14) < 38) {
+            return { kind: 'valve', obj: bv, text: '[E] Valve ' + bv.label + ' (' + bv.id + ')' };
+          }
+        }
+      }
+      if (rm.diyaMirrors && !this.save.puzzles.diyaSolved) {
+        for (var m = 0; m < rm.diyaMirrors.length; m++) {
+          var dm = rm.diyaMirrors[m];
+          if (KP.dist(px, py, dm.x, dm.y - 18) < 40) {
+            return { kind: 'mirror', obj: dm, text: '[E] Rotate Brass Mirror #' + (dm.idx + 1) };
+          }
+        }
+      }
+      for (var d = 0; d < rm.doors.length; d++) {
+        var dr = rm.doors[d];
+        if (KP.dist(px, py, dr.x + dr.w / 2, dr.y + dr.h / 2) < 48) {
+          return { kind: 'door', obj: dr, text: '[E] ' + dr.label };
+        }
+      }
+      return null;
+    },
+
+    handleInteract: function (hit) {
+      if (!hit) return;
+      var save = this.save;
+      var self = this;
+
+      if (hit.kind === 'tapri') {
+        this.menuIdx = 0;
+        this.mode = 'tapri';
+        KP.audio.playMenuMove();
+      } else if (hit.kind === 'npc') {
+        var npcId = hit.obj.id;
+        var dlg = KP.getNpcDialogue(npcId, save);
+        if (npcId === 'chaiwala') save.flags.metChaiwala = true;
+        if (npcId === 'engineer') save.flags.metEngineer = true;
+        if (npcId === 'auntie') save.flags.metAuntie = true;
+        this.startDialogue(dlg);
+      } else if (hit.kind === 'bell') {
+        this.ringBell();
+      } else if (hit.kind === 'pickup') {
+        var pk = hit.obj;
+        if (pk.kind === 'totka') {
+          if (save.foundTotkas.indexOf(pk.totkaId) < 0) {
+            save.foundTotkas.push(pk.totkaId);
+            if (save.equippedTotkas.length < 3) save.equippedTotkas.push(pk.totkaId);
+          }
+          this.showBanner('FOUND TOTKA: ' + pk.label + '!');
+        } else if (pk.kind === 'karma') {
+          save.flags.secretCoupon = true;
+          this.addKarma(pk.amount);
+          this.showBanner('FOUND COUPON: +' + pk.amount + ' KARMA!');
+        }
+        KP.audio.playUpgrade();
+        this.room.pickups = this.room.pickups.filter(function (x) { return x.id !== pk.id; });
+        KP.persistSave(save);
+      } else if (hit.kind === 'rangoli') {
+        this.startRangoli();
+      } else if (hit.kind === 'lever') {
+        save.puzzles.sarkariLeverUsed = true;
+        save.puzzles.sarkariStamped = true;
+        this.triggerAgingMontage(30, 'AUDIT BACKDATED — +30 YEARS!', function () {
+          self.loadRoom('sarkari:lobby', self.player.x, self.player.y);
+          self.mode = 'play';
+        });
+      } else if (hit.kind === 'valve') {
+        var bv = hit.obj;
+        KP.audio.playBell(bv.tone);
+        var order = save.puzzles.baoliOrder;
+        var expected = [2, 1, 3]; // HIGH -> MID -> LOW
+        if (bv.id === expected[order.length]) {
+          order.push(bv.id);
+          KP.combat.addPop(this, bv.x, bv.y - 30, 'CLICK! ' + order.length + '/3', '#75fff2', 1.0);
+          if (order.length === 3) {
+            save.puzzles.baoliSolved = true;
+            this.addKarma(90);
+            KP.audio.playUpgrade();
+            this.showBanner('BAOLI DRAINED! NIMBU-MIRCHI REVEALED!');
+            this.loadRoom('stepwell:baoli', this.player.x, this.player.y);
+          }
+        } else {
+          save.puzzles.baoliOrder = [];
+          KP.audio.playPuzzleTick(false);
+          KP.combat.addPop(this, bv.x, bv.y - 30, 'RESET (TRY HIGH→MID→LOW)', '#ff6b6b', 0.85);
+        }
+        KP.persistSave(save);
+      } else if (hit.kind === 'mirror') {
+        var dm = hit.obj;
+        save.puzzles.diyaAngles[dm.idx] = (save.puzzles.diyaAngles[dm.idx] + 1) % 4;
+        KP.audio.playPuzzleTick(save.puzzles.diyaAngles[dm.idx] === 0);
+        var allZero = save.puzzles.diyaAngles.every(function (a) { return a === 0; });
+        if (allZero) {
+          save.puzzles.diyaSolved = true;
+          this.addKarma(90);
+          KP.audio.playBell(784);
+          this.showBanner('4 DIYA LAMPS LIT! VAULT OPEN!');
+          this.loadRoom('stepwell:baoli', this.player.x, this.player.y);
+        }
+        KP.persistSave(save);
+      } else if (hit.kind === 'door') {
+        var dr = hit.obj;
+        if (dr.bossLock && !save.bossesDefeated[dr.bossLock] && this.boss) {
+          this.showBanner('DEFEAT ' + KP.BOSS_NAMES[dr.bossLock] + ' FIRST!');
+          KP.audio.playPuzzleTick(false);
+          return;
+        }
+        if (dr.reqBosses) {
+          var missing = dr.reqBosses.filter(function (b) { return !save.bossesDefeated[b]; });
+          if (missing.length > 0) {
+            this.startDialogue({
+              lines: [
+                { who: 'pa', name: 'ROOF GATE SEAL', tone: 540, text: 'Access denied! Missing zonal stamps: ' + missing.join(' & ').toUpperCase() + '. Clear Sarkari & Stepwell bosses first.' }
+              ]
+            });
+            return;
+          }
+        }
+        if (dr.sarkariDoor && dr.locked) {
+          this.startDialogue({
+            lines: [
+              { who: 'pa', name: 'SARKARI DOOR', tone: 500, text: 'File processing time: 30 YEARS. Current age: ' + save.age + ' yrs. Pull Tatkal +10y at a Tapri, die 3x, or pull the Audit Lever on the upper shelf!' }
+            ]
+          });
+          return;
+        }
+        if (dr.locked) {
+          this.showBanner('LOCKED: ' + dr.label);
+          KP.audio.playPuzzleTick(false);
+          return;
+        }
+        this.loadRoom(dr.to, dr.tx, dr.ty);
+      }
+    },
+
+    startRangoli: function () {
+      var makeSeq = function (len) {
+        var arr = [];
+        for (var i = 0; i < len; i++) arr.push(Math.floor(Math.random() * 4));
+        return arr;
+      };
+      this.rangoli = {
+        round: 0,
+        seq: makeSeq(3),
+        input: [],
+        showing: true,
+        showIdx: 0,
+        timer: 0.45,
+        lit: -1
+      };
+      this.mode = 'rangoli';
+      KP.input.clearBuffers();
+    },
+
+    updateRangoli: function (dt) {
+      var rg = this.rangoli;
+      var inp = KP.input;
+      if (inp.pressed('pause')) {
+        this.mode = 'play';
+        return;
+      }
+      if (rg.showing) {
+        rg.timer -= dt;
+        if (rg.timer <= 0) {
+          if (rg.lit >= 0) {
+            rg.lit = -1;
+            rg.timer = 0.2;
+          } else if (rg.showIdx < rg.seq.length) {
+            rg.lit = rg.seq[rg.showIdx++];
+            KP.audio.playBell([523, 587, 659, 784][rg.lit]);
+            rg.timer = 0.4;
+          } else {
+            rg.showing = false;
+          }
+        }
+        return;
+      }
+
+      var pick = -1;
+      if (inp.pressed('up')) pick = 0;
+      else if (inp.pressed('right')) pick = 1;
+      else if (inp.pressed('down')) pick = 2;
+      else if (inp.pressed('left')) pick = 3;
+
+      if (pick >= 0) {
+        KP.audio.playBell([523, 587, 659, 784][pick]);
+        rg.lit = pick;
+        if (pick === rg.seq[rg.input.length]) {
+          rg.input.push(pick);
+          if (rg.input.length === rg.seq.length) {
+            if (rg.round >= 2) {
+              this.save.puzzles.rangoliSolved = true;
+              this.addKarma(120);
+              KP.audio.playUpgrade();
+              this.showBanner('RANGOLI SOLVED! KALAVA THREAD APPEARED!');
+              this.loadRoom('bazaar:gully', this.player.x, this.player.y);
+              this.mode = 'play';
+              KP.persistSave(this.save);
+            } else {
+              rg.round++;
+              rg.seq.push(Math.floor(Math.random() * 4));
+              rg.input = [];
+              rg.showing = true;
+              rg.showIdx = 0;
+              rg.timer = 0.55;
+            }
+          }
+        } else {
+          KP.audio.playPuzzleTick(false);
+          rg.input = [];
+          rg.showing = true;
+          rg.showIdx = 0;
+          rg.timer = 0.55;
+        }
+      }
+    },
+
+    updateDialogue: function (dt) {
+      var dlg = this.dialogue;
+      var line = dlg.lines[dlg.index];
+      var inp = KP.input;
+      var fast = inp.held.attack || inp.held.interact || inp.held.jump;
+      var speed = fast ? 110 : 32;
+
+      if (dlg.shown < line.text.length) {
+        var prev = Math.floor(dlg.shown);
+        dlg.shown = Math.min(line.text.length, dlg.shown + speed * dt);
+        var cur = Math.floor(dlg.shown);
+        if (cur > prev && cur % 2 === 0 && line.text[cur - 1] !== ' ') {
+          KP.audio.playBlip(line.tone);
+        }
+        return;
+      }
+
+      if (line.choices && line.choices.length) {
+        if (inp.pressed('left') || inp.pressed('up')) {
+          dlg.choiceIdx = (dlg.choiceIdx - 1 + line.choices.length) % line.choices.length;
+          KP.audio.playMenuMove();
+        }
+        if (inp.pressed('right') || inp.pressed('down')) {
+          dlg.choiceIdx = (dlg.choiceIdx + 1) % line.choices.length;
+          KP.audio.playMenuMove();
+        }
+      }
+
+      if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('attack') || inp.pressed('jump')) {
+        if (line.choices && line.choices.length) {
+          var res = line.choices[dlg.choiceIdx].result;
+          if (res === 'baoli_hint') {
+            this.showBanner('BAOLI ORDER: HIGH (2) → MID (1) → LOW (3)');
+          } else if (res === 'auntie_snark') {
+            this.showBanner('Auntie: "Still 42% in maths attitude!"');
+          } else if (res === 'ending_escape' || res === 'ending_burn') {
+            this.showEnding(res);
+            return;
+          }
+        }
+        dlg.index++;
+        dlg.shown = 0;
+        dlg.choiceIdx = 0;
+        if (dlg.index >= dlg.lines.length) {
+          this.dialogue = null;
+          if (dlg.openShop) {
+            this.mode = 'shop';
+            this.menuIdx = 0;
+            this.shopTab = 0;
+          } else {
+            this.mode = this.prevMode || 'play';
+          }
+          KP.input.clearBuffers();
+        }
+      }
+    },
+
+    updateTapriMenu: function () {
+      var inp = KP.input;
+      var self = this;
+      if (inp.pressed('pause')) { this.mode = 'play'; return; }
+      if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + 2) % 3; KP.audio.playMenuMove(); }
+      if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % 3; KP.audio.playMenuMove(); }
+      if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
+        if (this.menuIdx === 0) {
+          this.save.checkpointArea = this.save.area;
+          this.save.checkpointRoom = this.save.room;
+          this.save.checkpointX = this.room.tapri.x;
+          this.save.checkpointY = 268;
+          this.player.maxHp = KP.calcMaxHp(this.save);
+          this.player.hp = this.player.maxHp;
+          this.player.haldi = KP.calcMaxHaldi(this.save);
+          this.loadRoom(this.roomKey, this.room.tapri.x, 268);
+          this.showBanner('RESTED — HP, HALDI & CHECKPOINT SAVED');
+          KP.audio.playHeal();
+          this.mode = 'play';
+        } else if (this.menuIdx === 1) {
+          this.save.stats.tatkalSkips++;
+          this.triggerAgingMontage(10, 'TATKAL FAST-FORWARD — +10 YEARS', function () {
+            self.loadRoom(self.roomKey, self.room.tapri.x, 268);
+            self.mode = 'play';
+          });
+        } else {
+          this.mode = 'play';
+        }
+      }
+    },
+
+    updateShop: function () {
+      var inp = KP.input;
+      var save = this.save;
+      if (inp.pressed('pause') || inp.pressed('parry')) { this.mode = 'play'; return; }
+      if (inp.pressed('left') || inp.pressed('right')) {
+        this.shopTab = 1 - this.shopTab;
+        this.menuIdx = 0;
+        KP.audio.playMenuMove();
+      }
+      var maxLen = this.shopTab === 0 ? KP.SKILLS.length : KP.TOTKAS.length;
+      if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + maxLen - 1) % maxLen; KP.audio.playMenuMove(); }
+      if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % maxLen; KP.audio.playMenuMove(); }
+      if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
+        if (this.shopTab === 0) {
+          var sk = KP.SKILLS[this.menuIdx];
+          var cur = save.upgrades[sk.id] || 0;
+          if (cur < sk.max) {
+            var cost = sk.costs[cur];
+            if (save.karma >= cost) {
+              save.karma -= cost;
+              save.upgrades[sk.id] = cur + 1;
+              this.player.maxHp = KP.calcMaxHp(save);
+              if (sk.id === 'maxHp') this.player.hp += 30;
+              if (sk.id === 'healCharges') this.player.haldi = KP.calcMaxHaldi(save);
+              KP.audio.playUpgrade();
+              KP.persistSave(save);
+            } else {
+              KP.audio.playPuzzleTick(false);
+            }
+          }
+        } else {
+          var tk = KP.TOTKAS[this.menuIdx];
+          if (save.foundTotkas.indexOf(tk.id) >= 0) {
+            var idx = save.equippedTotkas.indexOf(tk.id);
+            if (idx >= 0) save.equippedTotkas.splice(idx, 1);
+            else if (save.equippedTotkas.length < 3) save.equippedTotkas.push(tk.id);
+            KP.audio.playMenuMove();
+            KP.persistSave(save);
+          }
+        }
+      }
+    },
+
+    updatePause: function () {
+      var inp = KP.input;
+      var save = this.save;
+      var items = 7;
+      if (inp.pressed('pause')) {
+        this.mode = 'play';
+        this.blurPaused = false;
+        this.resetArmed = false;
+        return;
+      }
+      if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + items - 1) % items; this.resetArmed = false; KP.audio.playMenuMove(); }
+      if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % items; this.resetArmed = false; KP.audio.playMenuMove(); }
+
+      if (this.menuIdx === 1) {
+        if (inp.pressed('right')) { save.assists.parryWindowMult = Math.min(2.0, +(save.assists.parryWindowMult + 0.2).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
+        if (inp.pressed('left')) { save.assists.parryWindowMult = Math.max(1.0, +(save.assists.parryWindowMult - 0.2).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
+      } else if (this.menuIdx === 2) {
+        if (inp.pressed('right')) { save.assists.damageTakenMult = Math.min(1.0, +(save.assists.damageTakenMult + 0.1).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
+        if (inp.pressed('left')) { save.assists.damageTakenMult = Math.max(0.3, +(save.assists.damageTakenMult - 0.1).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
+      }
+
+      if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
+        if (this.menuIdx === 0) {
+          this.mode = 'play';
+          this.blurPaused = false;
+        } else if (this.menuIdx === 3) {
+          this.showPadDebug = !this.showPadDebug;
+          KP.audio.playMenuMove();
+        } else if (this.menuIdx === 4) {
+          save.muted = KP.audio.toggleMute();
+          KP.persistSave(save);
+        } else if (this.menuIdx === 5) {
+          if (!this.resetArmed) {
+            this.resetArmed = true;
+            KP.audio.playPuzzleTick(false);
+          } else {
+            this.save = KP.resetSave();
+            this.player = null;
+            this.resetArmed = false;
+            this.loadRoom('bazaar:tapri', 112, 268);
+            this.mode = 'title';
+          }
+        } else if (this.menuIdx === 6) {
+          this.mode = 'title';
+        }
+      }
+    },
+
+    update: function (dt) {
+      this.time += dt;
+      KP.input.update(dt);
+      if (KP.input.pressed('mute')) {
+        this.save.muted = KP.audio.toggleMute();
+        KP.persistSave(this.save);
+      }
+
+      if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+      if (this.bellTimer > 0) this.bellTimer = Math.max(0, this.bellTimer - dt);
+
+      if (this.mode === 'title') {
+        if (KP.input.pressed('confirm') || KP.input.pressed('jump') || KP.input.pressed('interact') || KP.input.pressed('attack')) {
+          KP.audio.unlock();
+          var firstTime = !this.save.started;
+          this.save.started = true;
+          this.mode = 'play';
+          this.loadRoom(this.save.area + ':' + this.save.room, this.save.checkpointX, this.save.checkpointY);
+          if (firstTime && !this.save.flags.introSeen) {
+            this.save.flags.introSeen = true;
+            this.startDialogue(KP.getIntroDialogue(this.save));
+          }
+        }
+        return;
+      }
+
+      if (this.mode === 'montage') {
+        this.montage.timer -= dt;
+        if (this.montage.timer <= 0 || (this.montage.timer < 2.2 && (KP.input.pressed('confirm') || KP.input.pressed('interact')))) {
+          var fn = this.montage.after;
+          this.montage = null;
+          if (fn) fn();
+          else this.mode = 'play';
+        }
+        return;
+      }
+
+      if (this.mode === 'dialogue') { this.updateDialogue(dt); return; }
+      if (this.mode === 'tapri') { this.updateTapriMenu(); return; }
+      if (this.mode === 'shop') { this.updateShop(); return; }
+      if (this.mode === 'rangoli') { this.updateRangoli(dt); return; }
+      if (this.mode === 'pause') { this.updatePause(); return; }
+      if (this.mode === 'ending') {
+        if (KP.input.pressed('confirm') || KP.input.pressed('jump')) {
+          this.save = KP.resetSave();
+          this.player = null;
+          this.loadRoom('bazaar:tapri', 112, 268);
+          this.mode = 'title';
+        }
+        return;
+      }
+
+      // Active gameplay mode
+      if (KP.input.pressed('pause')) {
+        this.mode = 'pause';
+        this.blurPaused = false;
+        this.menuIdx = 0;
+        this.resetArmed = false;
+        return;
+      }
+
+      KP.audio.update(dt, this.room.area, this.save.age, !!(this.boss && !this.boss.dead));
+
+      if (this.hitstop > 0) {
+        this.hitstop = Math.max(0, this.hitstop - dt);
+        return;
+      }
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
+
+      KP.combat.updatePlayer(this, dt, this.room);
+      KP.combat.updateEnemies(this, dt, this.room);
+      KP.combat.updateBoss(this, dt);
+      KP.combat.updateProjectiles(this, dt, this.room);
+
+      // Particles
+      for (var i = this.particles.length - 1; i >= 0; i--) {
+        var pt = this.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        if (pt.grav) pt.vy += 580 * dt;
+        if (pt.y > 300) { pt.y = 300; pt.vy *= -0.35; pt.vx *= 0.65; }
+        pt.life -= dt;
+        if (pt.life <= 0) this.particles.splice(i, 1);
+      }
+
+      // Comic popups
+      for (var j = this.popups.length - 1; j >= 0; j--) {
+        var pop = this.popups[j];
+        pop.y += pop.vy * dt;
+        pop.vy *= 0.92;
+        pop.life -= dt;
+        if (pop.life <= 0) this.popups.splice(j, 1);
+      }
+
+      // Giant rubber stamps
+      for (var st = this.stamps.length - 1; st >= 0; st--) {
+        this.stamps[st].life -= dt;
+        if (this.stamps[st].life <= 0) this.stamps.splice(st, 1);
+      }
+
+      // Camera smooth follow
+      var targetCam = KP.clamp(this.player.x + this.player.w / 2 - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
+      this.camX = KP.lerp(this.camX, targetCam, 0.14);
+
+      // Context prompt & interact trigger
+      var hit = this.findInteractPrompt();
+      this.promptText = hit ? hit.text : '';
+      if (hit && KP.input.consumeBuffer('interact')) {
+        this.handleInteract(hit);
+      }
+    },
+
+    render: function () {
+      var ctx = this.ctx;
+      var pal = KP.getPalette(this.room.area, this.save.age);
+
+      if (this.mode === 'title') {
+        KP.ui.drawTitle(ctx, this.time, this.save);
+        return;
+      }
+
+      ctx.save();
+      if (this.shake > 0.2) {
+        var sx = Math.round((Math.random() - 0.5) * this.shake * 2);
+        var sy = Math.round((Math.random() - 0.5) * this.shake * 2);
+        ctx.translate(sx, sy);
+      }
+
+      KP.world.drawBackground(ctx, this.room, this.camX, this.time, this.save.age, pal);
+      KP.world.drawRoom(ctx, this.room, this.camX, this.time, this.save, pal, this);
+
+      // World-space entities
+      ctx.save();
+      ctx.translate(-Math.round(this.camX), 0);
+
+      for (var i = 0; i < this.enemies.length; i++) {
+        if (!this.enemies[i].dead) {
+          KP.sprites.drawEnemy(ctx, this.enemies[i], this.time, this.save.age);
+        }
+      }
+      if (this.boss && !this.boss.dead) {
+        KP.sprites.drawBoss(ctx, this.boss, this.time, this.save.age);
+      }
+
+      KP.sprites.drawPlayer(ctx, this.player, this.time);
+
+      // Projectiles
+      for (var pr = 0; pr < this.projectiles.length; pr++) {
+        var proj = this.projectiles[pr];
+        ctx.fillStyle = proj.unparryable ? '#ff2436' : (proj.fromEnemy ? '#ffd46b' : '#75fff2');
+        ctx.fillRect(Math.round(proj.x), Math.round(proj.y), proj.w, proj.h);
+        if (proj.kind === 'chappal') {
+          ctx.fillStyle = '#8c3b1b';
+          ctx.fillRect(Math.round(proj.x + 3), Math.round(proj.y), 3, proj.h);
+        }
+      }
+
+      // Particles (blood, sparks, gibs)
+      for (var k = 0; k < this.particles.length; k++) {
+        var pt = this.particles[k];
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+      }
+
+      // Giant red rubber-stamp detonation decals
+      for (var s = 0; s < this.stamps.length; s++) {
+        var st = this.stamps[s];
+        ctx.save();
+        ctx.globalAlpha = KP.clamp(st.life / st.maxLife * 1.4, 0, 1);
+        ctx.translate(Math.round(st.x), Math.round(st.y));
+        ctx.rotate(-0.18);
+        ctx.strokeStyle = '#ff2436';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-42, -14, 84, 28);
+        ctx.fillStyle = '#ffe59c';
+        ctx.font = 'bold 12px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.text, 0, 4);
+        ctx.restore();
+      }
+
+      // Comic onomatopoeia popups ("THAK!", "TING!", "DHISHUM!")
+      for (var j = 0; j < this.popups.length; j++) {
+        var pop = this.popups[j];
+        ctx.save();
+        ctx.globalAlpha = KP.clamp(pop.life / pop.maxLife * 1.5, 0, 1);
+        ctx.font = 'bold ' + Math.round(10 * pop.scale) + 'px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#12080a';
+        ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+        ctx.restore();
+      }
+
+      ctx.restore(); // camera
+      ctx.restore(); // shake
+
+      KP.ui.drawHUD(ctx, this);
+
+      if (this.mode === 'dialogue' && this.dialogue) KP.ui.drawDialogue(ctx, this.dialogue, this.time, this.save.age);
+      else if (this.mode === 'tapri') KP.ui.drawTapriMenu(ctx, this);
+      else if (this.mode === 'shop') KP.ui.drawShop(ctx, this);
+      else if (this.mode === 'rangoli') KP.ui.drawRangoli(ctx, this);
+      else if (this.mode === 'pause') KP.ui.drawPause(ctx, this);
+      else if (this.mode === 'montage' && this.montage) KP.ui.drawAgingMontage(ctx, this.montage);
+      else if (this.mode === 'ending' && this.ending) KP.ui.drawEnding(ctx, this);
+    },
+
+    frame: function (ts) {
+      var self = this;
+      var rawDt = (ts - this.lastTs) / 1000;
+      this.lastTs = ts;
+      if (rawDt > KP.MAX_FRAME_DT) rawDt = KP.MAX_FRAME_DT;
+      if (rawDt < 0) rawDt = 0;
+
+      this.acc += rawDt;
+      while (this.acc >= KP.FIXED_DT) {
+        this.update(KP.FIXED_DT);
+        this.acc -= KP.FIXED_DT;
+      }
+
+      this.render();
+      requestAnimationFrame(function (t) { self.frame(t); });
+    }
+  };
+
+  window.addEventListener('DOMContentLoaded', function () {
+    Game.boot();
+  });
+})(window.KP);
