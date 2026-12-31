@@ -58,18 +58,7 @@ window.KP = window.KP || {};
       ctx.font = '9px "Courier New", monospace';
       ctx.fillText('U = Detonate Thappa   SPACE = Jump   E = Interact   ESC = Pause   M = Mute', 320, 188);
 
-      // Start prompt
-      var pulse = Math.sin(t * 5) > -0.2;
-      if (pulse) {
-        r(ctx, 210, 216, 220, 28, '#cf2a36');
-        ctx.strokeStyle = '#ffe59c';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(211, 217, 218, 26);
-        ctx.fillStyle = '#fff8dc';
-        ctx.font = 'bold 13px "Courier New", monospace';
-        ctx.fillText(save.started ? 'PRESS [ENTER] TO CONTINUE' : 'PRESS [ENTER] TO PLAY', 320, 234);
-      }
-
+      // Start prompt (interactive button is rendered crisply by responsive DOM overlay on all devices!)
       if (KP.input.padConnected) {
         ctx.fillStyle = '#75fff2';
         ctx.font = 'bold 9px "Courier New", monospace';
@@ -82,50 +71,50 @@ window.KP = window.KP || {};
       var save = game.save;
       var inp = KP.input;
 
-      // Top-left: Punched Railway Ticket HUD
-      doubleBox(ctx, 8, 8, 214, 52, 'rgba(20, 14, 16, 0.88)', '#d9a44a', '#5e3c24');
-      // HP bar
+      // Top-left: Compact Railway Ticket HUD (only what matters right now!)
+      doubleBox(ctx, 8, 8, 198, 44, 'rgba(20, 14, 16, 0.88)', '#d9a44a', '#5e3c24');
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffe082';
       ctx.font = 'bold 8px "Courier New", monospace';
-      ctx.fillText('JHINGUR HP ' + p.hp + '/' + p.maxHp, 16, 21);
-      r(ctx, 16, 24, 128, 8, '#381519');
-      r(ctx, 16, 24, 128 * KP.clamp(p.hp / p.maxHp, 0, 1), 8, p.hp < p.maxHp * 0.3 ? '#ff2436' : '#e6424f');
+      ctx.fillText('HP ' + p.hp + '/' + p.maxHp, 16, 20);
+      r(ctx, 16, 23, 114, 7, '#381519');
+      r(ctx, 16, 23, 114 * KP.clamp(p.hp / p.maxHp, 0, 1), 7, p.hp < p.maxHp * 0.3 ? '#ff2436' : '#e6424f');
       // Haldi flasks
       for (var h = 0; h < KP.calcMaxHaldi(save); h++) {
-        r(ctx, 152 + h * 12, 22, 8, 10, h < p.haldi ? '#ffd452' : '#3a2c24');
-        r(ctx, 154 + h * 12, 20, 4, 2, '#f2e8d5');
+        r(ctx, 138 + h * 11, 21, 7, 9, h < p.haldi ? '#ffd452' : '#3a2c24');
+        r(ctx, 140 + h * 11, 19, 3, 2, '#f2e8d5');
       }
       ctx.fillStyle = '#f2d492';
       ctx.font = 'bold 8px "Courier New", monospace';
-      ctx.fillText('KARMA ' + save.karma + '   ' + (save.doubleJump ? '[2x JUMP]' : ''), 16, 44);
-      // Equipped totkas tiny badges (distinct 2-letter codes!)
-      var tCodes = { nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL' };
-      for (var tk = 0; tk < 3; tk++) {
-        var eq = save.equippedTotkas[tk];
-        r(ctx, 152 + tk * 18, 37, 15, 9, eq ? '#38b5af' : '#2a201e');
-        if (eq) {
+      ctx.fillText('KARMA ' + save.karma, 16, 42);
+      // Equipped totkas distinct 2-letter badges (only show slots when any totka is found)
+      if (save.foundTotkas.length > 0) {
+        var tCodes = { nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL' };
+        for (var tk = 0; tk < 3; tk++) {
+          var eq = save.equippedTotkas[tk];
+          if (!eq) continue;
+          r(ctx, 138 + tk * 19, 34, 16, 10, '#38b5af');
           ctx.fillStyle = '#fff';
-          ctx.font = 'bold 6px "Courier New", monospace';
+          ctx.font = 'bold 7px "Courier New", monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(tCodes[eq] || eq[0].toUpperCase(), 159.5 + tk * 18, 44);
+          ctx.fillText(tCodes[eq] || eq[0].toUpperCase(), 146 + tk * 19, 42);
         }
       }
 
-      // Top-right: World Age & Case Stamp
+      // Top-right (shifted left of DOM Mute/Pause icons on touch/desktop): Age & Era stamp
       var isPralaya = save.age >= 100;
-      doubleBox(ctx, 456, 8, 176, 44, isPralaya ? 'rgba(60, 10, 16, 0.92)' : 'rgba(20, 14, 16, 0.88)', isPralaya ? '#ff3344' : '#f2a93b', '#5e3c24');
+      doubleBox(ctx, 378, 8, 148, 38, isPralaya ? 'rgba(60, 10, 16, 0.92)' : 'rgba(20, 14, 16, 0.88)', isPralaya ? '#ff3344' : '#f2a93b', '#5e3c24');
       ctx.textAlign = 'right';
       ctx.fillStyle = isPralaya ? '#ff6b72' : '#ffe082';
-      ctx.font = 'bold 11px "Courier New", monospace';
-      ctx.fillText('AGE: ' + save.age + ' YRS  [' + KP.getEraLabel(save.age) + ']', 624, 24);
+      ctx.font = 'bold 10px "Courier New", monospace';
+      ctx.fillText('AGE ' + save.age + 'Y  [' + KP.getEraLabel(save.age) + ']', 518, 23);
       ctx.fillStyle = '#a8e8e0';
       ctx.font = '8px "Courier New", monospace';
-      ctx.fillText(game.room.name + '  |  D:' + save.deaths, 624, 38);
+      ctx.fillText(game.room.name.slice(0, 22), 518, 36);
 
-      // Compact live glyph strip — only shown during active gameplay so it never peeks behind modals/dialogue!
-      if (game.mode === 'play') {
-        r(ctx, 8, 338, 456, 16, 'rgba(14, 10, 12, 0.82)');
+      // Compact keyboard/gamepad glyph strip — hidden on touch mode & non-play states
+      if (game.mode === 'play' && inp.mode !== 'touch') {
+        r(ctx, 8, 338, 434, 16, 'rgba(14, 10, 12, 0.82)');
         ctx.textAlign = 'left';
         ctx.fillStyle = '#ffe59c';
         ctx.font = 'bold 8px "Courier New", monospace';
@@ -136,8 +125,7 @@ window.KP = window.KP || {};
           inp.glyph('detonate') + ':Detonate  ' +
           inp.glyph('heal') + ':Haldi  ' +
           inp.glyph('interact') + ':Use  ' +
-          inp.glyph('pause') + ':Pause  ' +
-          inp.glyph('mute') + ':Mute',
+          inp.glyph('pause') + ':Pause',
           14, 349
         );
       }
@@ -218,7 +206,7 @@ window.KP = window.KP || {};
     drawDialogue: function (ctx, dlg, t, age) {
       var line = dlg.lines[dlg.index];
       if (!line) return;
-      var bx = 22, by = 258, bw = 596, bh = 90;
+      var bx = 22, by = 206, bw = 596, bh = 88;
       doubleBox(ctx, bx, by, bw, bh, 'rgba(14, 10, 14, 0.96)', '#ffd46b', '#8c3b32');
       // 64x64 PS1/PS2 portrait
       var talking = dlg.shown < line.text.length;

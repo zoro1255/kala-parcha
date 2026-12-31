@@ -57,6 +57,13 @@ window.KP = window.KP || {};
 
       this.resize();
       window.addEventListener('resize', function () { self.resize(); });
+      window.addEventListener('orientationchange', function () {
+        setTimeout(function () { self.resize(); }, 80);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () { self.resize(); });
+      }
+      if (KP.domUI) KP.domUI.init(this);
 
       // Auto-pause on tab blur / hidden across active & timed states; always wipe held inputs
       var onBlur = function () {
@@ -137,19 +144,195 @@ window.KP = window.KP || {};
     },
 
     resize: function () {
-      // Integer-scale 640x360 to fit the window while preserving sharp pixels
-      var vw = window.innerWidth;
-      var vh = window.innerHeight;
-      var intScale = Math.floor(Math.min(vw / KP.W, vh / KP.H));
-      if (intScale >= 1) {
-        this.canvas.style.width = (KP.W * intScale) + 'px';
-        this.canvas.style.height = (KP.H * intScale) + 'px';
-      } else {
-        var fit = Math.min(vw / KP.W, vh / KP.H);
-        this.canvas.style.width = Math.floor(KP.W * fit) + 'px';
-        this.canvas.style.height = Math.floor(KP.H * fit) + 'px';
+      // Sharp 16:9 scaling with devicePixelRatio capped at 2 (zero stretching, full viewport usage)
+      var vv = window.visualViewport;
+      var vw = vv ? vv.width : window.innerWidth;
+      var vh = vv ? vv.height : window.innerHeight;
+      var stage = document.getElementById('stage');
+      if (stage) {
+        var cs = window.getComputedStyle(stage);
+        vw -= (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        vh -= (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
       }
-      if (this.ctx) this.ctx.imageSmoothingEnabled = false;
+      vw = Math.max(160, vw);
+      vh = Math.max(120, vh);
+      var scale = Math.min(vw / KP.W, vh / KP.H);
+      var cssW = Math.max(160, Math.floor(KP.W * scale));
+      var cssH = Math.max(90, Math.floor(KP.H * scale));
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      this.canvas.style.width = cssW + 'px';
+      this.canvas.style.height = cssH + 'px';
+      this.canvas.width = Math.max(KP.W, Math.round(cssW * dpr));
+      this.canvas.height = Math.max(KP.H, Math.round(cssH * dpr));
+      if (this.ctx) {
+        this.ctx.setTransform(this.canvas.width / KP.W, 0, 0, this.canvas.height / KP.H, 0, 0);
+        this.ctx.imageSmoothingEnabled = false;
+      }
+      if (KP.domUI) KP.domUI.checkOrientation();
+    },
+
+    startGameFromTitle: function () {
+      KP.audio.unlock();
+      var firstTime = !this.save.started;
+      this.save.started = true;
+      this.mode = 'play';
+      var cRoom = (this.save.checkpointArea || 'bazaar') + ':' + (this.save.checkpointRoom || 'tapri');
+      this.loadRoom(cRoom, this.save.checkpointX, this.save.checkpointY);
+      if (firstTime && !this.save.flags.introSeen) {
+        this.save.flags.introSeen = true;
+        this.startDialogue(KP.getIntroDialogue(this.save));
+      }
+    },
+
+    openPause: function (fromBlur) {
+      this.prevMode = (this.mode === 'rangoli' || this.mode === 'montage' || this.mode === 'dialogue') ? this.mode : 'play';
+      this.mode = 'pause';
+      this.blurPaused = !!fromBlur;
+      this.menuIdx = 0;
+      this.resetArmed = false;
+      KP.input.clearAll();
+      KP.audio.setPaused(true);
+    },
+
+    resumeFromPause: function () {
+      this.mode = (this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'dialogue') ? this.prevMode : 'play';
+      this.blurPaused = false;
+      this.resetArmed = false;
+      KP.audio.setPaused(false);
+    },
+
+    advanceDialogueTap: function () {
+      if (!this.dialogue) return;
+      var dlg = this.dialogue;
+      var line = dlg.lines[dlg.index];
+      if (!line) return;
+      if (dlg.shown < line.text.length) {
+        dlg.shown = line.text.length;
+        return;
+      }
+      if (line.choices && line.choices.length) {
+        var res = line.choices[dlg.choiceIdx].result;
+        if (res === 'baoli_hint') {
+          this.showBanner('BAOLI ORDER: HIGH (2) → MID (1) → LOW (3)');
+        } else if (res === 'auntie_snark') {
+          this.showBanner('Auntie: "Still 42% in maths attitude!"');
+        } else if (res === 'ending_escape' || res === 'ending_burn') {
+          this.showEnding(res);
+          return;
+        }
+      }
+      dlg.index++;
+      dlg.shown = 0;
+      dlg.choiceIdx = 0;
+      if (dlg.index >= dlg.lines.length) {
+        this.dialogue = null;
+        if (dlg.openShop) {
+          this.mode = 'shop';
+          this.menuIdx = 0;
+          this.shopTab = 0;
+        } else {
+          this.mode = this.prevMode || 'play';
+        }
+        KP.input.clearBuffers();
+      }
+    },
+
+    executeTapriOption: function (idx) {
+      var self = this;
+      if (idx === 0) {
+        this.save.checkpointArea = this.save.area;
+        this.save.checkpointRoom = this.save.room;
+        this.save.checkpointX = this.room.tapri.x;
+        this.save.checkpointY = 268;
+        this.player.maxHp = KP.calcMaxHp(this.save);
+        this.player.hp = this.player.maxHp;
+        this.player.haldi = KP.calcMaxHaldi(this.save);
+        this.loadRoom(this.roomKey, this.room.tapri.x, 268);
+        this.showBanner('RESTED — HP, HALDI & CHECKPOINT SAVED');
+        KP.audio.playHeal();
+        this.mode = 'play';
+      } else if (idx === 1) {
+        this.save.stats.tatkalSkips++;
+        this.triggerAgingMontage(10, 'TATKAL FAST-FORWARD — +10 YEARS', function () {
+          self.loadRoom(self.roomKey, self.room.tapri.x, 268);
+          self.mode = 'play';
+        });
+      } else {
+        this.mode = 'play';
+      }
+    },
+
+    buySelectedShopItem: function () {
+      var save = this.save;
+      if (this.shopTab === 0) {
+        var sk = KP.SKILLS[this.menuIdx];
+        if (!sk) return;
+        var cur = save.upgrades[sk.id] || 0;
+        if (cur < sk.max) {
+          var cost = sk.costs[cur];
+          if (save.karma >= cost) {
+            save.karma -= cost;
+            save.upgrades[sk.id] = cur + 1;
+            this.player.maxHp = KP.calcMaxHp(save);
+            if (sk.id === 'maxHp') this.player.hp += 30;
+            if (sk.id === 'healCharges') this.player.haldi = KP.calcMaxHaldi(save);
+            KP.audio.playUpgrade();
+            KP.persistSave(save);
+          } else {
+            KP.audio.playPuzzleTick(false);
+          }
+        }
+      } else {
+        var tk = KP.TOTKAS[this.menuIdx];
+        if (!tk) return;
+        if (save.foundTotkas.indexOf(tk.id) >= 0) {
+          var idx = save.equippedTotkas.indexOf(tk.id);
+          if (idx >= 0) save.equippedTotkas.splice(idx, 1);
+          else if (save.equippedTotkas.length < 3) save.equippedTotkas.push(tk.id);
+          KP.audio.playMenuMove();
+          KP.persistSave(save);
+        }
+      }
+    },
+
+    handleRangoliInput: function (pick) {
+      var rg = this.rangoli;
+      if (!rg || rg.showing || pick < 0) return;
+      KP.audio.playBell([523, 587, 659, 784][pick]);
+      rg.lit = pick;
+      rg.litTimer = 0.2;
+      if (pick === rg.seq[rg.input.length]) {
+        rg.input.push(pick);
+        if (rg.input.length === rg.seq.length) {
+          if (rg.round >= 2) {
+            this.save.puzzles.rangoliSolved = true;
+            this.addKarma(120);
+            KP.audio.playUpgrade();
+            this.showBanner('RANGOLI SOLVED! KALAVA THREAD APPEARED!');
+            this.loadRoom('bazaar:gully', this.player.x, this.player.y);
+            this.mode = 'play';
+            KP.persistSave(this.save);
+          } else {
+            rg.round++;
+            rg.seq.push(Math.floor(Math.random() * 4));
+            rg.input = [];
+            rg.lit = -1;
+            rg.litTimer = 0;
+            rg.showing = true;
+            rg.showIdx = 0;
+            rg.timer = 0.55;
+          }
+        }
+      } else {
+        KP.audio.playPuzzleTick(false);
+        rg.input = [];
+        rg.lit = -1;
+        rg.litTimer = 0;
+        rg.showing = true;
+        rg.showIdx = 0;
+        rg.timer = 0.55;
+      }
     },
 
     loadRoom: function (roomKey, px, py) {
@@ -611,43 +794,7 @@ window.KP = window.KP || {};
       else if (inp.pressed('right')) pick = 1;
       else if (inp.pressed('down')) pick = 2;
       else if (inp.pressed('left')) pick = 3;
-
-      if (pick >= 0) {
-        KP.audio.playBell([523, 587, 659, 784][pick]);
-        rg.lit = pick;
-        rg.litTimer = 0.2;
-        if (pick === rg.seq[rg.input.length]) {
-          rg.input.push(pick);
-          if (rg.input.length === rg.seq.length) {
-            if (rg.round >= 2) {
-              this.save.puzzles.rangoliSolved = true;
-              this.addKarma(120);
-              KP.audio.playUpgrade();
-              this.showBanner('RANGOLI SOLVED! KALAVA THREAD APPEARED!');
-              this.loadRoom('bazaar:gully', this.player.x, this.player.y);
-              this.mode = 'play';
-              KP.persistSave(this.save);
-            } else {
-              rg.round++;
-              rg.seq.push(Math.floor(Math.random() * 4));
-              rg.input = [];
-              rg.lit = -1;
-              rg.litTimer = 0;
-              rg.showing = true;
-              rg.showIdx = 0;
-              rg.timer = 0.55;
-            }
-          }
-        } else {
-          KP.audio.playPuzzleTick(false);
-          rg.input = [];
-          rg.lit = -1;
-          rg.litTimer = 0;
-          rg.showing = true;
-          rg.showIdx = 0;
-          rg.timer = 0.55;
-        }
-      }
+      if (pick >= 0) this.handleRangoliInput(pick);
     },
 
     updateDialogue: function (dt) {
@@ -679,68 +826,22 @@ window.KP = window.KP || {};
       }
 
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('attack') || inp.pressed('jump')) {
-        if (line.choices && line.choices.length) {
-          var res = line.choices[dlg.choiceIdx].result;
-          if (res === 'baoli_hint') {
-            this.showBanner('BAOLI ORDER: HIGH (2) → MID (1) → LOW (3)');
-          } else if (res === 'auntie_snark') {
-            this.showBanner('Auntie: "Still 42% in maths attitude!"');
-          } else if (res === 'ending_escape' || res === 'ending_burn') {
-            this.showEnding(res);
-            return;
-          }
-        }
-        dlg.index++;
-        dlg.shown = 0;
-        dlg.choiceIdx = 0;
-        if (dlg.index >= dlg.lines.length) {
-          this.dialogue = null;
-          if (dlg.openShop) {
-            this.mode = 'shop';
-            this.menuIdx = 0;
-            this.shopTab = 0;
-          } else {
-            this.mode = this.prevMode || 'play';
-          }
-          KP.input.clearBuffers();
-        }
+        this.advanceDialogueTap();
       }
     },
 
     updateTapriMenu: function () {
       var inp = KP.input;
-      var self = this;
       if (inp.pressed('pause')) { this.mode = 'play'; return; }
       if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + 2) % 3; KP.audio.playMenuMove(); }
       if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % 3; KP.audio.playMenuMove(); }
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
-        if (this.menuIdx === 0) {
-          this.save.checkpointArea = this.save.area;
-          this.save.checkpointRoom = this.save.room;
-          this.save.checkpointX = this.room.tapri.x;
-          this.save.checkpointY = 268;
-          this.player.maxHp = KP.calcMaxHp(this.save);
-          this.player.hp = this.player.maxHp;
-          this.player.haldi = KP.calcMaxHaldi(this.save);
-          this.loadRoom(this.roomKey, this.room.tapri.x, 268);
-          this.showBanner('RESTED — HP, HALDI & CHECKPOINT SAVED');
-          KP.audio.playHeal();
-          this.mode = 'play';
-        } else if (this.menuIdx === 1) {
-          this.save.stats.tatkalSkips++;
-          this.triggerAgingMontage(10, 'TATKAL FAST-FORWARD — +10 YEARS', function () {
-            self.loadRoom(self.roomKey, self.room.tapri.x, 268);
-            self.mode = 'play';
-          });
-        } else {
-          this.mode = 'play';
-        }
+        this.executeTapriOption(this.menuIdx);
       }
     },
 
     updateShop: function () {
       var inp = KP.input;
-      var save = this.save;
       if (inp.pressed('pause') || inp.pressed('parry')) { this.mode = 'play'; return; }
       if (inp.pressed('left') || inp.pressed('right')) {
         this.shopTab = 1 - this.shopTab;
@@ -751,33 +852,7 @@ window.KP = window.KP || {};
       if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + maxLen - 1) % maxLen; KP.audio.playMenuMove(); }
       if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % maxLen; KP.audio.playMenuMove(); }
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
-        if (this.shopTab === 0) {
-          var sk = KP.SKILLS[this.menuIdx];
-          var cur = save.upgrades[sk.id] || 0;
-          if (cur < sk.max) {
-            var cost = sk.costs[cur];
-            if (save.karma >= cost) {
-              save.karma -= cost;
-              save.upgrades[sk.id] = cur + 1;
-              this.player.maxHp = KP.calcMaxHp(save);
-              if (sk.id === 'maxHp') this.player.hp += 30;
-              if (sk.id === 'healCharges') this.player.haldi = KP.calcMaxHaldi(save);
-              KP.audio.playUpgrade();
-              KP.persistSave(save);
-            } else {
-              KP.audio.playPuzzleTick(false);
-            }
-          }
-        } else {
-          var tk = KP.TOTKAS[this.menuIdx];
-          if (save.foundTotkas.indexOf(tk.id) >= 0) {
-            var idx = save.equippedTotkas.indexOf(tk.id);
-            if (idx >= 0) save.equippedTotkas.splice(idx, 1);
-            else if (save.equippedTotkas.length < 3) save.equippedTotkas.push(tk.id);
-            KP.audio.playMenuMove();
-            KP.persistSave(save);
-          }
-        }
+        this.buySelectedShopItem();
       }
     },
 
@@ -842,16 +917,7 @@ window.KP = window.KP || {};
       if (this.mode === 'title') {
         KP.audio.setPaused(false);
         if (KP.input.pressed('confirm') || KP.input.pressed('jump') || KP.input.pressed('interact') || KP.input.pressed('attack')) {
-          KP.audio.unlock();
-          var firstTime = !this.save.started;
-          this.save.started = true;
-          this.mode = 'play';
-          var cRoom = (this.save.checkpointArea || 'bazaar') + ':' + (this.save.checkpointRoom || 'tapri');
-          this.loadRoom(cRoom, this.save.checkpointX, this.save.checkpointY);
-          if (firstTime && !this.save.flags.introSeen) {
-            this.save.flags.introSeen = true;
-            this.startDialogue(KP.getIntroDialogue(this.save));
-          }
+          this.startGameFromTitle();
         }
         return;
       }
@@ -954,11 +1020,16 @@ window.KP = window.KP || {};
 
     render: function () {
       var ctx = this.ctx;
+      if (ctx) {
+        ctx.setTransform(this.canvas.width / KP.W, 0, 0, this.canvas.height / KP.H, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      }
       var alpha = KP.clamp(this.acc / KP.FIXED_DT, 0, 1);
       var pal = KP.getPalette(this.room.area, this.save.age);
 
       if (this.mode === 'title') {
         KP.ui.drawTitle(ctx, this.time, this.save);
+        if (KP.domUI) KP.domUI.render();
         return;
       }
 
@@ -1060,12 +1131,10 @@ window.KP = window.KP || {};
       KP.ui.drawHUD(ctx, this);
 
       if (this.mode === 'dialogue' && this.dialogue) KP.ui.drawDialogue(ctx, this.dialogue, this.time, this.save.age);
-      else if (this.mode === 'tapri') KP.ui.drawTapriMenu(ctx, this);
-      else if (this.mode === 'shop') KP.ui.drawShop(ctx, this);
       else if (this.mode === 'rangoli') KP.ui.drawRangoli(ctx, this);
-      else if (this.mode === 'pause') KP.ui.drawPause(ctx, this);
       else if (this.mode === 'montage' && this.montage) KP.ui.drawAgingMontage(ctx, this.montage);
-      else if (this.mode === 'ending' && this.ending) KP.ui.drawEnding(ctx, this);
+
+      if (KP.domUI) KP.domUI.render();
     },
 
     frame: function (ts) {

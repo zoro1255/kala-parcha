@@ -1,0 +1,342 @@
+/* KALA PARCHA - Responsive DOM UI overlay (>=48px touch targets, mouse/touch/keyboard menus) */
+window.KP = window.KP || {};
+
+(function (KP) {
+  'use strict';
+
+  var DomUI = {
+    overlay: null,
+    hudActions: null,
+    btnMute: null,
+    btnPause: null,
+    rotateOverlay: null,
+    rotateDismissed: false,
+    lastKey: '',
+
+    init: function (game) {
+      var self = this;
+      this.game = game;
+      this.overlay = document.getElementById('ui-overlay');
+      this.hudActions = document.getElementById('hud-actions');
+      this.btnMute = document.getElementById('btn-mute');
+      this.btnPause = document.getElementById('btn-pause');
+      this.rotateOverlay = document.getElementById('rotate-overlay');
+
+      if (this.btnMute) {
+        this.btnMute.addEventListener('click', function () {
+          KP.audio.unlock();
+          game.save.muted = KP.audio.toggleMute();
+          KP.persistSave(game.save);
+          self.syncButtons();
+        });
+      }
+      if (this.btnPause) {
+        this.btnPause.addEventListener('click', function () {
+          KP.audio.unlock();
+          if (game.mode === 'pause') {
+            game.resumeFromPause();
+          } else if (game.mode === 'play' || game.mode === 'rangoli' || game.mode === 'dialogue') {
+            game.openPause(false);
+          }
+        });
+      }
+      var dismiss = document.getElementById('btn-dismiss-rotate');
+      if (dismiss) {
+        dismiss.addEventListener('click', function () {
+          self.rotateDismissed = true;
+          self.checkOrientation();
+        });
+      }
+
+      // Direct click/tap on Rangoli dots and canvas dialogue advance
+      if (game.canvas) {
+        game.canvas.addEventListener('pointerdown', function (e) {
+          KP.audio.unlock();
+          if (game.mode === 'rangoli' && game.rangoli && !game.rangoli.showing) {
+            var pos = self.toLogical(e.clientX, e.clientY);
+            var pts = [
+              { x: 320, y: 132, idx: 0 },
+              { x: 392, y: 192, idx: 1 },
+              { x: 320, y: 252, idx: 2 },
+              { x: 248, y: 192, idx: 3 }
+            ];
+            for (var i = 0; i < pts.length; i++) {
+              if (KP.dist(pos.x, pos.y, pts[i].x, pts[i].y) < 34) {
+                game.handleRangoliInput(pts[i].idx);
+                return;
+              }
+            }
+          } else if (game.mode === 'dialogue' && game.dialogue) {
+            var line = game.dialogue.lines[game.dialogue.index];
+            if (!line || !line.choices || game.dialogue.shown < line.text.length) {
+              game.advanceDialogueTap();
+            }
+          } else if (game.mode === 'montage' && game.montage && game.montage.timer < 2.5) {
+            game.montage.timer = 0;
+          }
+        });
+      }
+
+      this.syncButtons();
+      this.checkOrientation();
+    },
+
+    toLogical: function (clientX, clientY) {
+      var rect = this.game.canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / Math.max(1, rect.width)) * KP.W,
+        y: ((clientY - rect.top) / Math.max(1, rect.height)) * KP.H
+      };
+    },
+
+    checkOrientation: function () {
+      if (!this.rotateOverlay) return;
+      var vw = window.innerWidth;
+      var vh = window.innerHeight;
+      var narrowPortrait = vw < vh && vw <= 640 && !this.rotateDismissed;
+      this.rotateOverlay.classList.toggle('hidden', !narrowPortrait);
+    },
+
+    syncButtons: function () {
+      if (this.btnMute) {
+        this.btnMute.textContent = KP.audio.muted ? '🔇' : '🔊';
+        this.btnMute.setAttribute('aria-label', KP.audio.muted ? 'Unmute audio' : 'Mute audio');
+      }
+      if (this.hudActions) {
+        var showQuick = this.game.mode !== 'title' && this.game.mode !== 'ending' && this.game.mode !== 'montage';
+        this.hudActions.classList.toggle('hidden', !showQuick);
+      }
+    },
+
+    _btn: function (label, cls, onClick, badgeHtml) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kp-btn ' + (cls || '');
+      var span = document.createElement('span');
+      span.textContent = label;
+      b.appendChild(span);
+      if (badgeHtml) {
+        var bd = document.createElement('span');
+        bd.className = 'kp-badge ' + (badgeHtml.cls || '');
+        bd.textContent = badgeHtml.text;
+        b.appendChild(bd);
+      }
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        KP.audio.unlock();
+        onClick();
+      });
+      return b;
+    },
+
+    render: function () {
+      var g = this.game;
+      this.syncButtons();
+      if (!this.overlay) return;
+
+      var dlgLine = (g.mode === 'dialogue' && g.dialogue) ? g.dialogue.lines[g.dialogue.index] : null;
+      var dlgDone = dlgLine ? (g.dialogue.shown >= dlgLine.text.length) : false;
+      var key = [
+        g.mode, g.save.started, g.save.karma, g.save.age,
+        g.menuIdx, g.shopTab, g.resetArmed, g.showPadDebug,
+        KP.audio.muted, g.blurPaused,
+        g.save.assists.parryWindowMult, g.save.assists.damageTakenMult,
+        g.save.equippedTotkas.join(','), g.save.foundTotkas.join(','),
+        JSON.stringify(g.save.upgrades),
+        g.dialogue ? (g.dialogue.index + ':' + (dlgDone ? 1 : 0) + ':' + g.dialogue.choiceIdx) : '',
+        g.touchControls ? JSON.stringify(g.save.touch || {}) : '',
+        g.showPadDebug ? (KP.input.debug.lastAction + ':' + (KP.input.debug.connected ? 1 : 0)) : ''
+      ].join('|');
+
+      if (key === this.lastKey) return;
+      this.lastKey = key;
+
+      var ov = this.overlay;
+      ov.innerHTML = '';
+      ov.className = 'ui-overlay hidden';
+
+      if (g.mode === 'title') {
+        ov.className = 'ui-overlay title-layer';
+        var startBtn = this._btn(
+          g.save.started ? 'CONTINUE FILE' : 'PLAY',
+          'kp-btn-primary',
+          function () { g.startGameFromTitle(); }
+        );
+        ov.appendChild(startBtn);
+        return;
+      }
+
+      if (g.mode === 'dialogue' && g.dialogue && dlgLine) {
+        ov.className = 'ui-overlay dialogue-layer';
+        var bar = document.createElement('div');
+        bar.className = 'dialogue-actions';
+        if (dlgDone && dlgLine.choices && dlgLine.choices.length) {
+          dlgLine.choices.forEach(function (ch, idx) {
+            bar.appendChild(DomUI._btn(
+              ch.label,
+              idx === g.dialogue.choiceIdx ? 'selected' : '',
+              function () {
+                g.dialogue.choiceIdx = idx;
+                g.advanceDialogueTap();
+              }
+            ));
+          });
+        } else {
+          bar.appendChild(this._btn(
+            dlgDone ? 'Next ▼' : 'Skip Typing ▸',
+            'kp-btn-primary',
+            function () { g.advanceDialogueTap(); }
+          ));
+        }
+        ov.appendChild(bar);
+        return;
+      }
+
+      if (g.mode === 'tapri') {
+        ov.className = 'ui-overlay blocking';
+        var card = document.createElement('div');
+        card.className = 'kp-card';
+        card.innerHTML = '<h2>CHAI TAPRI CHECKPOINT</h2><div class="kp-sub">Age: ' + g.save.age + ' yrs • HP &amp; Haldi refilled on rest</div>';
+        var opts = [
+          { label: 'Rest & Sip Cutting Chai (Save + Refill)', fn: function () { g.executeTapriOption(0); } },
+          { label: 'Tatkal Fast-Forward (+10 Years!)', fn: function () { g.executeTapriOption(1); } },
+          { label: 'Leave Tapri', fn: function () { g.executeTapriOption(2); } }
+        ];
+        opts.forEach(function (o, i) {
+          card.appendChild(DomUI._btn(o.label, 'center ' + (i === g.menuIdx ? 'selected' : ''), o.fn));
+        });
+        ov.appendChild(card);
+        return;
+      }
+
+      if (g.mode === 'shop') {
+        ov.className = 'ui-overlay blocking';
+        var sc = document.createElement('div');
+        sc.className = 'kp-card';
+        sc.innerHTML = '<h2>JUGAAD ENGINEER</h2><div class="kp-sub">KARMA: ' + g.save.karma + '</div>';
+        var tabs = document.createElement('div');
+        tabs.className = 'kp-tabs';
+        tabs.appendChild(this._btn('Skill Tree', g.shopTab === 0 ? 'selected' : '', function () { g.shopTab = 0; g.menuIdx = 0; DomUI.lastKey = ''; }));
+        tabs.appendChild(this._btn('Totka Charms', g.shopTab === 1 ? 'selected' : '', function () { g.shopTab = 1; g.menuIdx = 0; DomUI.lastKey = ''; }));
+        sc.appendChild(tabs);
+
+        if (g.shopTab === 0) {
+          KP.SKILLS.forEach(function (sk, i) {
+            var cur = g.save.upgrades[sk.id] || 0;
+            var maxed = cur >= sk.max;
+            var cost = maxed ? 0 : sk.costs[cur];
+            var badge = maxed ? { text: 'MAXED', cls: 'maxed' } : { text: cost + ' K', cls: g.save.karma >= cost ? '' : 'cost-low' };
+            sc.appendChild(DomUI._btn(
+              sk.name + ' [' + cur + '/' + sk.max + '] — ' + sk.desc,
+              i === g.menuIdx ? 'selected' : '',
+              function () { g.menuIdx = i; g.buySelectedShopItem(); },
+              badge
+            ));
+          });
+        } else {
+          KP.TOTKAS.forEach(function (tk, i) {
+            var found = g.save.foundTotkas.indexOf(tk.id) >= 0;
+            var eq = g.save.equippedTotkas.indexOf(tk.id) >= 0;
+            var badge = eq ? { text: 'EQUIPPED', cls: 'maxed' } : (found ? { text: 'EQUIP', cls: '' } : { text: 'LOCKED', cls: 'cost-low' });
+            sc.appendChild(DomUI._btn(
+              tk.name + ' — ' + (found ? tk.desc : tk.loc),
+              i === g.menuIdx ? 'selected' : '',
+              function () { g.menuIdx = i; g.buySelectedShopItem(); },
+              badge
+            ));
+          });
+        }
+        sc.appendChild(this._btn('Close Shop', 'center', function () { g.mode = 'play'; KP.input.clearBuffers(); }));
+        ov.appendChild(sc);
+        return;
+      }
+
+      if (g.mode === 'pause') {
+        ov.className = 'ui-overlay blocking';
+        var pc = document.createElement('div');
+        pc.className = 'kp-card';
+        pc.innerHTML = '<h2>' + (g.blurPaused ? 'PAUSED (TAB BLUR)' : 'PAUSED — FILE ON HOLD') + '</h2><div class="kp-note">Assists adjust difficulty freely — zero judgment.</div>';
+        pc.appendChild(this._btn('Resume', 'center ' + (g.menuIdx === 0 ? 'selected' : ''), function () { g.resumeFromPause(); }));
+
+        // Sahayata Parry slider
+        var pr = document.createElement('div');
+        pr.className = 'kp-slider-row';
+        pr.innerHTML = '<label for="sl-parry"><span>Sahayata: Parry Window</span><span>' + g.save.assists.parryWindowMult.toFixed(1) + 'x</span></label><input id="sl-parry" type="range" min="1" max="2" step="0.2" value="' + g.save.assists.parryWindowMult + '">';
+        pr.querySelector('input').addEventListener('input', function (e) {
+          g.save.assists.parryWindowMult = parseFloat(e.target.value);
+          KP.persistSave(g.save);
+          DomUI.lastKey = '';
+        });
+        pc.appendChild(pr);
+
+        // Sahayata Damage slider
+        var dr = document.createElement('div');
+        dr.className = 'kp-slider-row';
+        dr.innerHTML = '<label for="sl-dmg"><span>Sahayata: Damage Taken</span><span>' + Math.round(g.save.assists.damageTakenMult * 100) + '%</span></label><input id="sl-dmg" type="range" min="0.3" max="1" step="0.1" value="' + g.save.assists.damageTakenMult + '">';
+        dr.querySelector('input').addEventListener('input', function (e) {
+          g.save.assists.damageTakenMult = parseFloat(e.target.value);
+          KP.persistSave(g.save);
+          DomUI.lastKey = '';
+        });
+        pc.appendChild(dr);
+
+        // Mobile touch settings hook (enabled in Phase 4)
+        if (KP.touch && KP.touch.appendPauseControls) {
+          KP.touch.appendPauseControls(pc, g);
+        }
+
+        pc.appendChild(this._btn(
+          'Gamepad Debug Overlay: ' + (g.showPadDebug ? 'ON' : 'OFF'),
+          'center ' + (g.menuIdx === 3 ? 'selected' : ''),
+          function () { g.showPadDebug = !g.showPadDebug; KP.audio.playMenuMove(); }
+        ));
+        pc.appendChild(this._btn(
+          'Audio: ' + (KP.audio.muted ? 'MUTED' : 'ON'),
+          'center ' + (g.menuIdx === 4 ? 'selected' : ''),
+          function () { g.save.muted = KP.audio.toggleMute(); KP.persistSave(g.save); }
+        ));
+        pc.appendChild(this._btn(
+          g.resetArmed ? 'CONFIRM RESET SAVE?' : 'Reset Save',
+          'center ' + (g.menuIdx === 5 ? 'selected' : ''),
+          function () {
+            if (!g.resetArmed) { g.resetArmed = true; KP.audio.playPuzzleTick(false); }
+            else g.hardResetState();
+          }
+        ));
+        pc.appendChild(this._btn('Return to Title', 'center ' + (g.menuIdx === 6 ? 'selected' : ''), function () {
+          g.mode = 'title';
+          g.blurPaused = false;
+          KP.audio.setPaused(false);
+        }));
+
+        if (g.showPadDebug) {
+          var dbg = document.createElement('div');
+          var d = KP.input.debug;
+          dbg.className = 'kp-note';
+          dbg.textContent = 'PAD: ' + (d.connected ? 'CONNECTED #' + d.index : 'NOT CONNECTED') +
+            ' | MODE: ' + d.mode.toUpperCase() +
+            ' | LAST: ' + d.lastAction +
+            ' | AX: ' + d.axes.map(function (a) { return a.toFixed(2); }).join(' ');
+          pc.appendChild(dbg);
+        }
+
+        ov.appendChild(pc);
+        return;
+      }
+
+      if (g.mode === 'ending' && g.ending) {
+        ov.className = 'ui-overlay blocking';
+        var ec = document.createElement('div');
+        ec.className = 'kp-card';
+        ec.innerHTML = '<div class="kp-sub">' + g.ending.tag + '</div><h2>' + g.ending.title + '</h2>' +
+          g.ending.lines.map(function (l) { return '<div class="kp-note">' + l + '</div>'; }).join('') +
+          '<div class="kp-sub">AGE ' + g.save.age + 'Y • DEATHS ' + g.save.deaths + ' • PARRIES ' + g.save.stats.parries + ' • DETONATIONS ' + g.save.stats.detonations + '</div>';
+        ec.appendChild(this._btn('PLAY AGAIN (NEW FILE)', 'kp-btn-primary', function () { g.hardResetState(); }));
+        ov.appendChild(ec);
+        return;
+      }
+    }
+  };
+
+  KP.domUI = DomUI;
+})(window.KP);

@@ -2,13 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#140f0d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>KALA PARCHA</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div id="stage">
     <canvas id="game" width="640" height="360" aria-label="KALA PARCHA game canvas"></canvas>
+
+    <!-- Accessible top-right quick controls (48x48px min touch targets) -->
+    <div id="hud-actions" class="hud-actions hidden" aria-label="Quick controls">
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle mute" title="Mute (M)">🔊</button>
+      <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (Esc)">❚❚</button>
+    </div>
+
+    <!-- Click/tap hit layer for canvas menus (Title CTA, Dialogue choices, Pause, Tapri, Shop, Ending) -->
+    <div id="ui-overlay" class="ui-overlay hidden" role="dialog" aria-modal="false"></div>
+
+    <!-- Mobile portrait rotate prompt (dismissible) -->
+    <div id="rotate-overlay" class="rotate-overlay hidden" role="dialog" aria-modal="true" aria-label="Rotate device">
+      <div class="rotate-card">
+        <div class="rotate-icon" aria-hidden="true">▭ ↻ ▬</div>
+        <h2>Best in Landscape</h2>
+        <p>KALA PARCHA is a side-scrolling parry game. Turn your phone sideways for full-width combat and thumb controls.</p>
+        <button id="btn-dismiss-rotate" class="kp-btn kp-btn-primary" type="button">Play in Portrait Anyway</button>
+      </div>
+    </div>
+
     <div id="aria-status" class="sr-only" aria-live="polite"></div>
   </div>
   <!-- Classic script tags (no ES modules) so file:// and static servers both work cleanly -->
@@ -20,6 +43,7 @@
   <script src="js/world.js"></script>
   <script src="js/combat.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/dom-ui.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
