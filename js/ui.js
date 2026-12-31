@@ -24,7 +24,7 @@ window.KP = window.KP || {};
       var pal = KP.getPalette('bazaar', save.age || 0);
       // Dramatic background scene
       KP.world.drawBackground(ctx, { area: 'bazaar', width: 640 }, t * 8, t, save.age || 0, pal);
-      KP.sprites.drawChaiTapri(ctx, 130, 300, t, save.age || 0, pal);
+      KP.sprites.drawChaiTapri(ctx, 130, 300, t, save.age || 0, pal, 'bazaar');
       r(ctx, 0, 300, 640, 60, pal.tileDark);
       r(ctx, 0, 300, 640, 4, pal.tileTop);
 
@@ -99,14 +99,16 @@ window.KP = window.KP || {};
       ctx.fillStyle = '#f2d492';
       ctx.font = 'bold 8px "Courier New", monospace';
       ctx.fillText('KARMA ' + save.karma + '   ' + (save.doubleJump ? '[2x JUMP]' : ''), 16, 44);
-      // Equipped totkas tiny dots
+      // Equipped totkas tiny badges (distinct 2-letter codes!)
+      var tCodes = { nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL' };
       for (var tk = 0; tk < 3; tk++) {
         var eq = save.equippedTotkas[tk];
-        r(ctx, 152 + tk * 18, 37, 14, 8, eq ? '#38b5af' : '#2a201e');
+        r(ctx, 152 + tk * 18, 37, 15, 9, eq ? '#38b5af' : '#2a201e');
         if (eq) {
           ctx.fillStyle = '#fff';
           ctx.font = 'bold 6px "Courier New", monospace';
-          ctx.fillText(eq[0].toUpperCase(), 157 + tk * 18, 43);
+          ctx.textAlign = 'center';
+          ctx.fillText(tCodes[eq] || eq[0].toUpperCase(), 159.5 + tk * 18, 44);
         }
       }
 
@@ -233,23 +235,31 @@ window.KP = window.KP || {};
       ctx.font = 'bold 9px "Courier New", monospace';
       ctx.fillText(line.name, bx + 94, by + 1);
 
-      // Wrapped typewriter text
-      var visible = line.text.slice(0, Math.floor(dlg.shown));
-      var words = visible.split(' ');
-      var row = '', y = by + 28;
-      ctx.fillStyle = '#fff8e6';
+      // Pre-wrap FULL line text first so words never jump lines mid-typewriter!
       ctx.font = '11px "Courier New", monospace';
-      for (var i = 0; i < words.length; i++) {
-        var test = row ? row + ' ' + words[i] : words[i];
+      var fullWords = line.text.split(' ');
+      var lines = [];
+      var curRow = '';
+      for (var i = 0; i < fullWords.length; i++) {
+        var test = curRow ? curRow + ' ' + fullWords[i] : fullWords[i];
         if (ctx.measureText(test).width > 490) {
-          ctx.fillText(row, bx + 88, y);
-          row = words[i];
-          y += 15;
+          lines.push(curRow);
+          curRow = fullWords[i];
         } else {
-          row = test;
+          curRow = test;
         }
       }
-      if (row) ctx.fillText(row, bx + 88, y);
+      if (curRow) lines.push(curRow);
+
+      var remain = Math.floor(dlg.shown);
+      var y = by + 28;
+      ctx.fillStyle = '#fff8e6';
+      for (var li = 0; li < lines.length && remain > 0; li++) {
+        var slice = lines[li].slice(0, remain);
+        ctx.fillText(slice, bx + 88, y);
+        remain -= lines[li].length + 1;
+        y += 15;
+      }
 
       // Choices or blinking ▼
       if (!talking) {
@@ -418,7 +428,7 @@ window.KP = window.KP || {};
         'Sahayata Parry Window: ' + save.assists.parryWindowMult.toFixed(1) + 'x  [←/→]',
         'Sahayata Damage Taken: ' + Math.round(save.assists.damageTakenMult * 100) + '%  [←/→]',
         'Gamepad Debug Overlay: ' + (game.showPadDebug ? 'ON' : 'OFF'),
-        'Audio Mute: ' + (KP.audio.muted ? 'MUTED' : 'ON'),
+        'Audio: ' + (KP.audio.muted ? 'MUTED' : 'ON'),
         game.resetArmed ? 'CONFIRM RESET SAVE? [E/ENTER]' : 'Reset Save',
         'Return to Title'
       ];

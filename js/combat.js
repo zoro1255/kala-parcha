@@ -4,15 +4,18 @@ window.KP = window.KP || {};
 (function (KP) {
   'use strict';
 
-  var GRAVITY = 940;
-  var PLAYER_SPEED = 168;
-  var JUMP_VEL = -355;
-  var DASH_SPEED = 360;
+  var GRAVITY = 960;
+  var PLAYER_SPEED = 170;
+  var JUMP_VEL = -388; // exact 60Hz Euler apex ~75px so all 66px platforms are cleanly reachable without magnet snap
+  var DASH_SPEED = 365;
+  var MAX_PARTICLES = 160;
+  var TERMITE_AGE = 4.0; // seconds before a Thappa seal dries into a Black Termite (Deemak) seal!
 
   var Combat = {
     createPlayer: function (x, y, save) {
       return {
         x: x, y: y, w: 18, h: 32,
+        prevX: x, prevY: y,
         vx: 0, vy: 0,
         facing: 1,
         onGround: false,
@@ -55,10 +58,20 @@ window.KP = window.KP || {};
         shadow_echo: { w: 20, h: 34 }
       }[def.type] || { w: 22, h: 38 };
 
+      var echoMode = null;
+      if (def.type === 'shadow_echo') {
+        var h = def.habits || { attacks: 0, parries: 0, dashes: 0 };
+        if (h.parries >= 2 && h.parries >= h.attacks * 0.4) echoMode = 'parry';
+        else if (h.dashes >= 4 && h.dashes >= h.attacks * 0.4) echoMode = 'dash';
+        else echoMode = 'rush';
+      }
+
       return {
         id: def.id,
         type: def.type,
+        echoMode: echoMode,
         x: def.x, y: def.y, w: size.w, h: size.h,
+        prevX: def.x, prevY: def.y,
         homeX: def.x, homeY: def.y,
         patrol: def.patrol || [def.x - 90, def.x + 90],
         vx: 0, vy: 0,
@@ -66,10 +79,13 @@ window.KP = window.KP || {};
         hp: Math.round(baseHp * agedScale),
         maxHp: Math.round(baseHp * agedScale),
         dmg: Math.round((def.type === 'stamp_clerk' ? 20 : 14) * agedScale),
-        karma: Math.round((def.type === 'shadow_echo' ? def.corpseKarma : (def.type === 'stamp_clerk' ? 38 : 28))),
+        karma: Math.round((def.type === 'shadow_echo' ? Math.max(25, def.corpseKarma || 0) : (def.type === 'stamp_clerk' ? 38 : 28))),
         corpseKarma: def.corpseKarma || 0,
         thappa: 0,
-        state: 'patrol', // patrol | chase | windup | attack | recover | stagger
+        thappaAge: 0,
+        termite: false,
+        guardTimer: 0,
+        state: 'patrol', // patrol | chase | windup | attack | recover | stagger | guard
         stateTimer: 0.4 + Math.random() * 0.5,
         attackCd: 0.6 + Math.random() * 0.6,
         unparryable: false,
@@ -91,6 +107,7 @@ window.KP = window.KP || {};
         bossId: bossId,
         name: KP.BOSS_NAMES[bossId],
         x: cfg.x, y: cfg.y, w: cfg.w, h: cfg.h,
+        prevX: cfg.x, prevY: cfg.y,
         vx: 0, vy: 0,
         facing: -1,
         hp: Math.round(cfg.hp * agedScale),
@@ -98,7 +115,10 @@ window.KP = window.KP || {};
         dmg: cfg.dmg,
         phase: 1,
         thappa: 0,
-        state: 'idle', // idle | windup | attack | recover | stagger
+        thappaAge: 0,
+        termite: false,
+        kagaHealed: false,
+        state: 'idle', // idle | windup | attack | recover | stagger | guard
         stateTimer: 0.9,
         moveIdx: 0,
         unparryable: false,
@@ -112,6 +132,7 @@ window.KP = window.KP || {};
     addBlood: function (game, x, y, count, color, gibs) {
       var col = color || '#cf1d2f';
       for (var i = 0; i < count; i++) {
+        if (game.particles.length >= MAX_PARTICLES) game.particles.shift();
         var ang = Math.random() * Math.PI * 2;
         var spd = 65 + Math.random() * 195;
         game.particles.push({
@@ -149,8 +170,21 @@ window.KP = window.KP || {};
     applyThappa: function (game, target, amount) {
       var maxT = KP.calcMaxThappa(game.save);
       var before = target.thappa;
+      if (before === 0) {
+        target.thappaAge = 0;
+        target.termite = false;
+      }
       target.thappa = Math.min(maxT, target.thappa + amount);
       if (target.thappa > before && KP.audio) KP.audio.playStamp();
+    },
+
+    tickThappaDecay: function (target, dt) {
+      if (target.thappa > 0 && !target.termite) {
+        target.thappaAge = (target.thappaAge || 0) + dt;
+        if (target.thappaAge >= TERMITE_AGE) {
+          target.termite = true;
+        }
+      }
     },
 
     detonateAll: function (game) {
@@ -167,19 +201,27 @@ window.KP = window.KP || {};
         targets.push({ obj: game.boss, isBoss: true });
       }
       if (targets.length === 0) {
-        this.addPop(game, p.x + p.w / 2, p.y - 12, 'NO SEAL', '#bbb', 0.8);
+        // BACKDATED INK mechanic: whiffing CANCELLED stamps +1 year onto your overdue file!
+        game.adjustAge(1, 'BACKDATED +1 YR');
+        this.addPop(game, p.x + p.w / 2, p.y - 12, 'NO SEAL (+1 YR!)', '#ff7d6b', 0.9);
+        KP.audio.playStamp();
         return false;
       }
 
+      var maxT = KP.calcMaxThappa(game.save);
       var mult = 1 + (game.save.upgrades.detonateDmg || 0) * 0.30;
       var maxStacks = 0;
+      var rewound = false;
       for (var k = 0; k < targets.length; k++) {
         var t = targets[k].obj;
         var s = t.thappa;
+        var wasTermite = !!t.termite;
         if (s > maxStacks) maxStacks = s;
-        var dmg = Math.round((20 * s + s * s * 3) * mult);
+        var dmg = Math.round((20 * s + s * s * 3) * mult * (wasTermite ? 1.35 : 1.0));
         t.hp -= dmg;
         t.thappa = 0;
+        t.thappaAge = 0;
+        t.termite = false;
         t.hitFlash = 0.2;
         if (!targets[k].isBoss || t.state !== 'attack') {
           t.state = 'stagger';
@@ -187,9 +229,17 @@ window.KP = window.KP || {};
         }
         var tx = t.x + t.w / 2;
         var ty = t.y + t.h / 2;
-        this.addBlood(game, tx, ty, 16 + s * 4, '#e62235', true);
-        this.addStampFx(game, tx, ty - 8, s >= 4 ? 'REJECTED!' : 'CANCELLED');
-        this.addPop(game, tx, t.y - 14, '-' + dmg, '#ff5964', 1.2);
+        this.addBlood(game, tx, ty, 16 + s * 4, wasTermite ? '#d9a44a' : '#e62235', true);
+        this.addStampFx(game, tx, ty - 8, wasTermite ? 'DEEMAK!' : (s >= 4 ? 'REJECTED!' : 'CANCELLED'));
+        this.addPop(game, tx, t.y - 14, '-' + dmg, wasTermite ? '#ffd46b' : '#ff5964', 1.2);
+        if (wasTermite) {
+          game.addKarma(15);
+          this.addPop(game, tx, t.y - 28, 'FILE SHARD +15', '#a8e8e0', 0.85);
+        }
+        if (s >= maxT && !rewound) {
+          rewound = true;
+          game.adjustAge(-1, 'INK REWOUND -1 YR!');
+        }
         if (t.hp <= 0) {
           this.killTarget(game, t, targets[k].isBoss);
         }
@@ -251,8 +301,8 @@ window.KP = window.KP || {};
       p.vx = KP.sign(p.x - (srcX || p.x - p.facing)) * 165;
       p.vy = -125;
 
-      // Nimbu-Mirchi thorns reflect on hurt too
-      if (attackerObj && game.save.equippedTotkas.indexOf('nimbu_mirchi') >= 0) {
+      // Nimbu-Mirchi thorns reflect on hurt ONLY if player survived (avoids same-frame death+victory race!)
+      if (p.hp > 0 && attackerObj && game.save.equippedTotkas.indexOf('nimbu_mirchi') >= 0) {
         attackerObj.hp -= 18;
         if (attackerObj.hp <= 0) this.killTarget(game, attackerObj, !!attackerObj.bossId);
       }
@@ -278,14 +328,15 @@ window.KP = window.KP || {};
       this.addPop(game, tx, ty - 14, isBoss ? 'STAMPED!' : 'DHISHUM!', '#ffe082', isBoss ? 1.4 : 1.0);
 
       if (isBoss) {
+        if (game.player && game.player.hp <= 0) return;
         game.onBossDefeated(t.bossId);
       } else {
         game.save.stats.enemiesSlain++;
         if (t.type === 'shadow_echo') {
-          var rec = t.corpseKarma || 0;
+          var rec = Math.max(25, t.corpseKarma || 0);
           game.addKarma(rec);
           game.save.corpse = null;
-          this.addPop(game, tx, ty - 28, 'KARMA RECOVERED +' + rec, '#c98aff', 1.15);
+          this.addPop(game, tx, ty - 28, 'ECHO CLEARED +' + rec, '#c98aff', 1.15);
           KP.persistSave(game.save);
         } else {
           var gain = Math.round(t.karma * KP.calcKarmaMult(game.save));
@@ -297,6 +348,8 @@ window.KP = window.KP || {};
 
     updatePlayer: function (game, dt, room) {
       var p = game.player;
+      p.prevX = p.x;
+      p.prevY = p.y;
       var inp = KP.input;
       var save = game.save;
 
@@ -359,19 +412,24 @@ window.KP = window.KP || {};
         p.vx = p.facing * 55;
         save.flags.lastHabits.attacks++;
         KP.audio.playSwing(p.comboStep);
-        // Check Yaksha bell strike
-        if (room.bell && KP.dist(p.x + p.w / 2 + p.facing * 20, p.y + 8, room.bell.x, room.bell.y) < 58) {
+        // Check Yaksha bell strike (generous jump reach)
+        if (room.bell && KP.dist(p.x + p.w / 2 + p.facing * 18, p.y + 8, room.bell.x, room.bell.y) < 78) {
           game.ringBell();
         }
       }
 
-      // Movement & Jump (with 100ms coyote time + 120ms input buffer)
+      // Movement & Jump (with 100ms coyote time + 120ms input buffer + stepwell water wading)
+      var inWater = (typeof room.waterY === 'number' && room.waterY < 296 && p.x + p.w > 160 && p.x < 580 && p.y + p.h >= room.waterY + 4);
       if (p.state !== 'dash' && p.state !== 'hurt' && p.state !== 'heal') {
         var mx = Math.abs(inp.moveX) > 0.18 ? inp.moveX : 0;
-        var targetVx = mx * PLAYER_SPEED * (p.state === 'attack' ? 0.38 : 1.0);
+        var speedMult = (p.state === 'attack' ? 0.38 : 1.0) * (inWater ? 0.8 : 1.0);
+        var targetVx = mx * PLAYER_SPEED * speedMult;
         p.vx = KP.lerp(p.vx, targetVx, p.onGround ? 0.34 : 0.18);
         if (Math.abs(mx) > 0.2 && p.state !== 'attack' && p.state !== 'parry') {
           p.facing = KP.sign(mx);
+        }
+        if (inWater && Math.abs(p.vx) > 25 && Math.random() < 0.22) {
+          this.addBlood(game, p.x + p.w / 2, room.waterY, 1, '#9cf2eb', false);
         }
       }
 
@@ -417,7 +475,8 @@ window.KP = window.KP || {};
         var so = room.solids[s];
         var isMainGround = so.y >= 295;
         if (p.x + p.w > so.x + 2 && p.x < so.x + so.w - 2) {
-          if (p.vy >= 0 && prevBottom <= so.y + 8 && p.y + p.h >= so.y && (isMainGround || p.dropTimer <= 0)) {
+          // True swept top crossing (no 8px upward-magnet snap!)
+          if (p.vy >= 0 && prevBottom <= so.y + 2 && p.y + p.h >= so.y && (isMainGround || p.dropTimer <= 0)) {
             p.y = so.y - p.h;
             p.vy = 0;
             p.onGround = true;
@@ -445,6 +504,15 @@ window.KP = window.KP || {};
           if (en.dead || p.attackHitIds[en.id]) continue;
           if (KP.aabb(hb, en)) {
             p.attackHitIds[en.id] = true;
+            // Parry-Echo / Kaga guard stance deflects frontal melee hits!
+            if (en.state === 'guard' && KP.sign(en.facing) !== KP.sign(p.facing)) {
+              en.state = 'attack';
+              en.stateTimer = 0.22;
+              en.attackHit = false;
+              KP.audio.playParry(false);
+              this.addPop(game, en.x + en.w / 2, en.y - 10, 'COUNTER!', '#ffd46b', 0.95);
+              continue;
+            }
             en.hp -= dmg;
             en.hitFlash = 0.12;
             en.vx = p.facing * (p.comboStep === 2 ? 140 : 65);
@@ -459,14 +527,22 @@ window.KP = window.KP || {};
 
         if (game.boss && !game.boss.dead && !p.attackHitIds.boss && KP.aabb(hb, game.boss)) {
           p.attackHitIds.boss = true;
-          game.boss.hp -= dmg;
-          game.boss.hitFlash = 0.1;
-          this.applyThappa(game, game.boss, 1);
-          this.addBlood(game, game.boss.x + game.boss.w / 2, game.boss.y + game.boss.h / 2, 8, '#cf1d2f', p.comboStep === 2);
-          this.addPop(game, game.boss.x + game.boss.w / 2, game.boss.y - 8, String(dmg), '#ffe082', 0.95);
-          this.hitstop(game, p.comboStep === 2 ? 0.045 : 0.025, 3);
-          KP.audio.playHit(p.comboStep === 2);
-          if (game.boss.hp <= 0) this.killTarget(game, game.boss, true);
+          if (game.boss.state === 'guard' && KP.sign(game.boss.facing) !== KP.sign(p.facing)) {
+            game.boss.state = 'attack';
+            game.boss.stateTimer = 0.24;
+            game.boss.attackHit = false;
+            KP.audio.playParry(false);
+            this.addPop(game, game.boss.x + game.boss.w / 2, game.boss.y - 10, 'GUARDED!', '#ffd46b', 1.0);
+          } else {
+            game.boss.hp -= dmg;
+            game.boss.hitFlash = 0.1;
+            this.applyThappa(game, game.boss, 1);
+            this.addBlood(game, game.boss.x + game.boss.w / 2, game.boss.y + game.boss.h / 2, 8, '#cf1d2f', p.comboStep === 2);
+            this.addPop(game, game.boss.x + game.boss.w / 2, game.boss.y - 8, String(dmg), '#ffe082', 0.95);
+            this.hitstop(game, p.comboStep === 2 ? 0.045 : 0.025, 3);
+            KP.audio.playHit(p.comboStep === 2);
+            if (game.boss.hp <= 0) this.killTarget(game, game.boss, true);
+          }
         }
       }
     },
@@ -476,8 +552,12 @@ window.KP = window.KP || {};
       for (var i = 0; i < game.enemies.length; i++) {
         var e = game.enemies[i];
         if (e.dead) continue;
+        e.prevX = e.x;
+        e.prevY = e.y;
+        this.tickThappaDecay(e, dt);
         if (e.hitFlash > 0) e.hitFlash -= dt;
         if (e.attackCd > 0) e.attackCd -= dt;
+        if (e.guardTimer > 0) e.guardTimer -= dt;
 
         var dx = (p.x + p.w / 2) - (e.x + e.w / 2);
         var dist = Math.abs(dx);
@@ -486,6 +566,10 @@ window.KP = window.KP || {};
         if (e.state === 'stagger') {
           e.stateTimer -= dt;
           e.vx *= 0.85;
+          if (e.stateTimer <= 0) e.state = 'chase';
+        } else if (e.state === 'guard') {
+          e.vx *= 0.7;
+          e.stateTimer -= dt;
           if (e.stateTimer <= 0) e.state = 'chase';
         } else if (e.state === 'windup') {
           e.vx *= 0.7;
@@ -509,7 +593,8 @@ window.KP = window.KP || {};
               });
               KP.audio.playSwing(1);
             } else {
-              e.vx = e.facing * (e.type === 'vetal' || e.type === 'shadow_echo' ? 235 : (e.unparryable ? 210 : 120));
+              var echoSpeed = (e.type === 'shadow_echo' && e.echoMode === 'dash') ? 320 : ((e.type === 'vetal' || e.type === 'shadow_echo') ? 235 : (e.unparryable ? 210 : 120));
+              e.vx = e.facing * echoSpeed;
               if (e.type === 'crow_scout') e.vy = 130;
               KP.audio.playSwing(2);
             }
@@ -539,16 +624,24 @@ window.KP = window.KP || {};
             e.facing = dx >= 0 ? 1 : -1;
             var prefDist = e.type === 'auntie' ? 145 : (e.type === 'crow_scout' ? 95 : 44);
             if (dist > prefDist) {
-              e.vx = e.facing * (e.type === 'vetal' || e.type === 'shadow_echo' ? 105 : 68);
+              var chaseSpd = (e.type === 'shadow_echo' && e.echoMode === 'dash') ? 132 : ((e.type === 'vetal' || e.type === 'shadow_echo') ? 105 : 68);
+              e.vx = e.facing * chaseSpd;
             } else {
               e.vx = 0;
               if (e.attackCd <= 0) {
-                e.state = 'windup';
-                // Stamp clerk & traffic cop & auntie have unparryable red-flash attacks!
-                var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop');
-                e.unparryable = canRed && Math.random() < 0.36;
-                e.stateTimer = e.unparryable ? 0.56 : 0.46;
-                if (e.unparryable) KP.audio.playDangerFlash();
+                // Case-File Echoes react to the player's saved combat habits!
+                if (e.type === 'shadow_echo' && e.echoMode === 'parry' && e.guardTimer <= 0 && Math.random() < 0.45) {
+                  e.state = 'guard';
+                  e.stateTimer = 0.65;
+                  e.guardTimer = 2.0;
+                  e.attackCd = 0.8;
+                } else {
+                  e.state = 'windup';
+                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop');
+                  e.unparryable = canRed && Math.random() < 0.36;
+                  e.stateTimer = e.unparryable ? 0.56 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : 0.46);
+                  if (e.unparryable) KP.audio.playDangerFlash();
+                }
               }
             }
           } else {
@@ -564,8 +657,18 @@ window.KP = window.KP || {};
           var targetY = e.state === 'attack' ? p.y : e.homeY + Math.sin(game.time * 4 + e.id) * 14;
           e.y = KP.lerp(e.y, targetY, 0.06);
         } else {
+          var prevEB = e.y + e.h;
           e.vy = Math.min(500, e.vy + GRAVITY * dt);
           e.y += e.vy * dt;
+          for (var es = 0; es < room.solids.length; es++) {
+            var eso = room.solids[es];
+            if (e.x + e.w > eso.x + 2 && e.x < eso.x + eso.w - 2) {
+              if (e.vy >= 0 && prevEB <= eso.y + 4 && e.y + e.h >= eso.y) {
+                e.y = eso.y - e.h;
+                e.vy = 0;
+              }
+            }
+          }
           if (e.y + e.h >= 300) {
             e.y = 300 - e.h;
             e.vy = 0;
@@ -577,6 +680,9 @@ window.KP = window.KP || {};
     updateBoss: function (game, dt) {
       var b = game.boss;
       if (!b || b.dead) return;
+      b.prevX = b.x;
+      b.prevY = b.y;
+      this.tickThappaDecay(b, dt);
       var p = game.player;
       if (b.hitFlash > 0) b.hitFlash -= dt;
 
@@ -600,6 +706,14 @@ window.KP = window.KP || {};
           this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 3: YOUR UPGRADES!', '#ff2436', 1.3);
           KP.audio.playDeathGong();
         }
+        // Kaga mirrors healCharges upgrade once at <= 20% HP!
+        if (b.phase >= 3 && !b.kagaHealed && hpFrac <= 0.2 && (game.save.upgrades.healCharges || 0) > 0) {
+          b.kagaHealed = true;
+          var healAmt = Math.round(b.maxHp * 0.14);
+          b.hp = Math.min(b.maxHp, b.hp + healAmt);
+          this.addPop(game, b.x + b.w / 2, b.y - 26, 'MIRROR HALDI +' + healAmt, '#ffd46b', 1.15);
+          KP.audio.playHeal();
+        }
       }
 
       var dx = (p.x + p.w / 2) - (b.x + b.w / 2);
@@ -607,7 +721,7 @@ window.KP = window.KP || {};
         b.facing = dx >= 0 ? 1 : -1;
       }
 
-      if (b.state === 'stagger') {
+      if (b.state === 'stagger' || b.state === 'guard') {
         b.stateTimer -= dt;
         b.vx *= 0.85;
         if (b.stateTimer <= 0) b.state = 'idle';
@@ -615,13 +729,17 @@ window.KP = window.KP || {};
         b.vx = Math.abs(dx) > 95 ? b.facing * (b.phase >= 2 ? 78 : 56) : 0;
         b.stateTimer -= dt;
         if (b.stateTimer <= 0) {
-          b.state = 'windup';
-          b.attackHit = false;
-          b.moveIdx = (b.moveIdx + 1) % 3;
-          // At least one unparryable red-flash move per boss!
-          b.unparryable = (b.moveIdx === 2);
-          b.stateTimer = b.unparryable ? 0.62 : 0.48;
-          if (b.unparryable) KP.audio.playDangerFlash();
+          if (b.bossId === 'kaga' && b.phase >= 3 && (game.save.upgrades.parryWindow || 0) > 0 && Math.random() < 0.35) {
+            b.state = 'guard';
+            b.stateTimer = 0.6;
+          } else {
+            b.state = 'windup';
+            b.attackHit = false;
+            b.moveIdx = (b.moveIdx + 1) % 3;
+            b.unparryable = (b.moveIdx === 2);
+            b.stateTimer = b.unparryable ? 0.62 : 0.48;
+            if (b.unparryable) KP.audio.playDangerFlash();
+          }
         }
       } else if (b.state === 'windup') {
         b.vx *= 0.72;
@@ -696,22 +814,23 @@ window.KP = window.KP || {};
           KP.audio.playSwing(0);
         }
       } else if (b.bossId === 'kaga') {
+        var dashBoost = (b.phase >= 3 && (game.save.upgrades.dashCd || 0) > 0) ? 75 : 0;
+        var senseLeap = (b.phase >= 3 && (game.save.upgrades.shadowSense || 0) > 0) ? -140 : 0;
         if (b.moveIdx === 2) {
-          // Unparryable shadow-detonation rush (mirrors player's U!)
           this.addStampFx(game, bx + b.facing * 45, 250, 'AUDIT!');
-          b.vx = b.facing * 290;
+          b.vx = b.facing * (290 + dashBoost);
+          if (senseLeap) b.vy = senseLeap;
           if (b.phase >= 3 && (game.save.upgrades.detonateDmg || 0) > 0) {
             game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 22, h: 28, vx: b.facing * 265, vy: 0, dmg: 24, unparryable: true, life: 2.0 });
           }
           KP.audio.playDetonate(3);
         } else {
-          // Parryable shadow-feather slash projectiles (more if player upgraded tikaCap!)
           var count = b.phase >= 3 ? 3 : (b.phase >= 2 ? 2 : 1);
           if ((game.save.upgrades.tikaCap || 0) > 0 && b.phase >= 3) count++;
           for (var f = 0; f < count; f++) {
             game.projectiles.push({ kind: 'feather', fromEnemy: true, owner: b, x: bx, y: b.y + 24 + f * 16, w: 14, h: 8, vx: b.facing * (235 + f * 22), vy: 0, dmg: 16, unparryable: false, life: 2.4 });
           }
-          b.vx = b.facing * 185;
+          b.vx = b.facing * (185 + dashBoost * 0.5);
           KP.audio.playSwing(1);
         }
       }

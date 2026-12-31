@@ -77,53 +77,57 @@ window.KP = window.KP || {};
     }
 
     if (roomKey === 'bazaar:gully') {
-      var solidsG = [
-        { x: 0, y: 300, w: 960, h: 60 },
-        { x: 190, y: 232, w: 120, h: 12 },
-        { x: 410, y: 196, w: 140, h: 12 },
-        { x: 640, y: 238, w: 130, h: 12 }
-      ];
-      if (age >= 50) {
-        solidsG.push({ x: 315, y: 158, w: 90, h: 12, label: 'WARPED BALCONY' });
+      {
+        var solidsG = [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 190, y: 238, w: 120, h: 12 },   // 62px up (clean single jump!)
+          { x: 356, y: 204, w: 174, h: 12 },   // Rangoli shrine, stepable from left/right ledges!
+          { x: 590, y: 238, w: 140, h: 12 }    // 62px up
+        ];
+        if (age >= 50) {
+          solidsG.push({ x: 315, y: 158, w: 90, h: 12, label: 'WARPED BALCONY' });
+        }
+        return {
+          area: 'bazaar',
+          name: age >= 100 ? 'Ghost Gully' : 'Rangoli Gully',
+          width: 960,
+          solids: solidsG,
+          npcs: [
+            { id: 'auntie', name: 'Gossip Auntie', x: 245, y: 238 }
+          ],
+          doors: [
+            { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:tapri', tx: 860, ty: 268, label: '← TAPRI' },
+            { x: 465, y: 236, w: 44, h: 64, to: 'stepwell:baoli', tx: 76, ty: 268, label: 'STEPWELL ↓' },
+            { x: 900, y: 236, w: 42, h: 64, to: 'sarkari:lobby', tx: 76, ty: 268, label: 'SARKARI →' }
+          ],
+          enemies: [
+            { id: 10, type: 'stamp_clerk', x: 430, y: 264, patrol: [330, 580] },
+            { id: 11, type: 'auntie', x: 705, y: 260, patrol: [620, 820] },
+            { id: 12, type: 'traffic_cop', x: 790, y: 258, patrol: [680, 870] }
+          ],
+          puzzle: { kind: 'rangoli', x: 442, y: 204 },
+          props: [
+            { kind: 'banner', x: 730, y: 112, text: 'WAITLIST: 4,09,112' }
+          ],
+          pickups: p.rangoliSolved && save.foundTotkas.indexOf('kalava') < 0 ? [
+            { id: 'totka_kalava', kind: 'totka', totkaId: 'kalava', x: 442, y: 180, label: 'KALAVA THREAD' }
+          ] : []
+        };
       }
-      return {
-        area: 'bazaar',
-        name: age >= 100 ? 'Ghost Gully' : 'Rangoli Gully',
-        width: 960,
-        solids: solidsG,
-        npcs: [
-          { id: 'auntie', name: 'Gossip Auntie', x: 245, y: 232 }
-        ],
-        doors: [
-          { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:tapri', tx: 860, ty: 268, label: '← TAPRI' },
-          { x: 465, y: 236, w: 44, h: 64, to: 'stepwell:baoli', tx: 76, ty: 268, label: 'STEPWELL ↓' },
-          { x: 900, y: 236, w: 42, h: 64, to: 'sarkari:lobby', tx: 76, ty: 268, label: 'SARKARI →' }
-        ],
-        enemies: [
-          { id: 10, type: 'stamp_clerk', x: 430, y: 260, patrol: [330, 580] },
-          { id: 11, type: 'auntie', x: 705, y: 256, patrol: [620, 820] },
-          { id: 12, type: 'traffic_cop', x: 790, y: 256, patrol: [680, 870] }
-        ],
-        puzzle: { kind: 'rangoli', x: 480, y: 196 },
-        props: [
-          { kind: 'banner', x: 730, y: 112, text: 'WAITLIST: 4,09,112' }
-        ],
-        pickups: p.rangoliSolved && save.foundTotkas.indexOf('kalava') < 0 ? [
-          { id: 'totka_kalava', kind: 'totka', totkaId: 'kalava', x: 480, y: 172, label: 'KALAVA THREAD' }
-        ] : []
-      };
     }
 
     if (roomKey === 'sarkari:lobby') {
       var solidsS = [
         { x: 0, y: 300, w: 960, h: 60 },
-        { x: 160, y: 240, w: 120, h: 12 },    // file cabinet
-        { x: 310, y: 186, w: 120, h: 12 },    // upper shelf
-        { x: 520, y: 222, w: 140, h: 12 },    // counter overhang
-        { x: 700, y: 176, w: 140, h: 12 }     // Nazar Battu high shelf!
+        { x: 160, y: 242, w: 120, h: 12 },    // file cabinet
+        { x: 310, y: 190, w: 120, h: 12 },    // upper shelf (lever)
+        { x: 520, y: 234, w: 140, h: 12 },    // counter overhang (66px, clean single jump)
+        { x: 700, y: 184, w: 140, h: 12 }     // Nazar Battu high shelf (50px from counter!)
       ];
-      // Decade geometry: stacked files slump into a ramp at age >= 30, and collapse to Nazar Battu at age >= 60!
-      if (age >= 30) {
+      // Actual climbable file stack collision matching visual prop!
+      if (age < 30) {
+        solidsS.push({ x: 452, y: 238, w: 36, h: 12 });
+      } else {
         solidsS.push({ x: 440, y: 262, w: 72, h: 12, label: 'SLUMPED FILES' });
       }
       if (age >= 60) {
@@ -146,17 +150,17 @@ window.KP = window.KP || {};
           }
         ],
         enemies: [
-          { id: 20, type: 'stamp_clerk', x: 380, y: 260, patrol: [260, 560] },
-          { id: 21, type: 'traffic_cop', x: 610, y: 256, patrol: [480, 810] },
-          { id: 22, type: 'stamp_clerk', x: 760, y: 260, patrol: [620, 850] }
+          { id: 20, type: 'stamp_clerk', x: 380, y: 264, patrol: [260, 560] },
+          { id: 21, type: 'traffic_cop', x: 610, y: 258, patrol: [480, 810] },
+          { id: 22, type: 'stamp_clerk', x: 760, y: 264, patrol: [620, 850] }
         ],
-        puzzle: { kind: 'sarkari_lever', x: 365, y: 186 },
+        puzzle: { kind: 'sarkari_lever', x: 365, y: 190 },
         props: [
-          { kind: 'file_stack', x: 470, y: 300, h: age >= 30 ? 38 : 74 },
+          { kind: 'file_stack', x: 470, y: 300, h: age >= 30 ? 38 : 62 },
           { kind: 'banner', x: 560, y: 102, text: sarkariOpen ? 'FILE: APPROVED' : 'LUNCH BREAK TILL 2026' }
         ],
         pickups: save.foundTotkas.indexOf('nazar_battu') < 0 ? [
-          { id: 'totka_nazar', kind: 'totka', totkaId: 'nazar_battu', x: 768, y: 152, label: 'NAZAR BATTU' }
+          { id: 'totka_nazar', kind: 'totka', totkaId: 'nazar_battu', x: 768, y: 160, label: 'NAZAR BATTU' }
         ] : []
       };
     }
@@ -169,8 +173,8 @@ window.KP = window.KP || {};
         bossRoom: 'yaksha',
         solids: [
           { x: 0, y: 300, w: 640, h: 60 },
-          { x: 110, y: 222, w: 100, h: 12 },
-          { x: 430, y: 222, w: 100, h: 12 }
+          { x: 110, y: 234, w: 110, h: 12 },
+          { x: 420, y: 234, w: 110, h: 12 }
         ],
         bell: { x: 320, y: 158 }, // Hit or press E near bell to stagger Yaksha!
         doors: [
@@ -187,10 +191,10 @@ window.KP = window.KP || {};
       var waterLevel = p.baoliSolved ? 296 : (264 - (p.baoliOrder ? p.baoliOrder.length * 4 : 0));
       var solidsB = [
         { x: 0, y: 300, w: 960, h: 60 },
-        { x: 175, y: 234, w: 110, h: 12 },
-        { x: 320, y: 196, w: 100, h: 12 },
-        { x: 460, y: 234, w: 110, h: 12 },
-        { x: 640, y: 220, w: 140, h: 12 }
+        { x: 175, y: 238, w: 110, h: 12 },
+        { x: 320, y: 198, w: 100, h: 12 },
+        { x: 460, y: 238, w: 110, h: 12 },
+        { x: 640, y: 234, w: 140, h: 12 }   // 66px up, clean single jump!
       ];
       return {
         area: 'stepwell',
@@ -208,19 +212,19 @@ window.KP = window.KP || {};
           }
         ],
         enemies: [
-          { id: 30, type: 'vetal', x: 390, y: 264, patrol: [260, 560] },
+          { id: 30, type: 'vetal', x: 390, y: 266, patrol: [260, 560] },
           { id: 31, type: 'crow_scout', x: 540, y: 150, patrol: [400, 740] },
-          { id: 32, type: 'vetal', x: 750, y: 264, patrol: [620, 860] }
+          { id: 32, type: 'vetal', x: 750, y: 266, patrol: [620, 860] }
         ],
         baoliValves: [
-          { id: 1, x: 230, y: 234, tone: 523, label: 'MID' },
-          { id: 2, x: 370, y: 196, tone: 784, label: 'HIGH' },
-          { id: 3, x: 515, y: 234, tone: 392, label: 'LOW' }
+          { id: 1, x: 230, y: 238, tone: 523, label: 'MID' },
+          { id: 2, x: 370, y: 198, tone: 784, label: 'HIGH' },
+          { id: 3, x: 515, y: 238, tone: 392, label: 'LOW' }
         ],
         diyaMirrors: [
           { idx: 0, x: 640, y: 280 },
-          { idx: 1, x: 695, y: 220 },
-          { idx: 2, x: 750, y: 220 },
+          { idx: 1, x: 695, y: 234 },
+          { idx: 2, x: 750, y: 234 },
           { idx: 3, x: 810, y: 280 }
         ],
         pickups: (p.baoliSolved || age >= 70) && save.foundTotkas.indexOf('nimbu_mirchi') < 0 ? [
@@ -237,8 +241,8 @@ window.KP = window.KP || {};
         bossRoom: 'chappali',
         solids: [
           { x: 0, y: 300, w: 640, h: 60 },
-          { x: 96, y: 220, w: 112, h: 12 },
-          { x: 432, y: 220, w: 112, h: 12 }
+          { x: 96, y: 234, w: 112, h: 12 },
+          { x: 432, y: 234, w: 112, h: 12 }
         ],
         doors: [
           { x: 22, y: 236, w: 42, h: 64, to: 'stepwell:baoli', tx: 820, ty: 268, label: '← BAOLI', bossLock: 'chappali' }
@@ -289,9 +293,9 @@ window.KP = window.KP || {};
         bossRoom: 'kaga',
         solids: [
           { x: 0, y: 300, w: 640, h: 60 },
-          { x: 88, y: 224, w: 104, h: 12 },
-          { x: 448, y: 224, w: 104, h: 12 },
-          { x: 268, y: 164, w: 104, h: 12 }
+          { x: 88, y: 234, w: 104, h: 12 },
+          { x: 448, y: 234, w: 104, h: 12 },
+          { x: 268, y: 174, w: 104, h: 12 }
         ],
         doors: [
           { x: 22, y: 236, w: 42, h: 64, to: 'roof:gate', tx: 720, ty: 268, label: '← BRIDGE', bossLock: 'kaga' }

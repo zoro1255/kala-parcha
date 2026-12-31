@@ -147,7 +147,7 @@ window.KP = window.KP || {};
 
       // Chai Tapri checkpoint
       if (room.tapri) {
-        KP.sprites.drawChaiTapri(ctx, room.tapri.x, room.tapri.y, t, age, pal);
+        KP.sprites.drawChaiTapri(ctx, room.tapri.x, room.tapri.y, t, age, pal, room.area);
       }
 
       // Baoli stepwell water (drains with puzzle or decades!)

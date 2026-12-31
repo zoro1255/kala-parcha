@@ -104,12 +104,19 @@ window.KP = window.KP || {};
       });
 
       window.addEventListener('blur', function () {
-        self.keysDown = {};
+        self.clearAll();
+      });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) self.clearAll();
       });
 
       window.addEventListener('pointerdown', function () {
         if (self._onFirstGesture) self._onFirstGesture();
       });
+      window.addEventListener('touchend', function () {
+        if (self._onFirstGesture) self._onFirstGesture();
+      }, { passive: true });
 
       window.addEventListener('gamepadconnected', function (e) {
         self.padConnected = true;
@@ -135,14 +142,28 @@ window.KP = window.KP || {};
       this.toast = { text: text, timer: 2.6 };
     },
 
-    clearBuffers: function () {
+    clearAll: function () {
+      this.keysDown = {};
+      this.pendingPress = {};
+      this.moveX = 0;
+      this.moveY = 0;
       for (var i = 0; i < ACTIONS.length; i++) {
+        this.held[ACTIONS[i]] = false;
+        this.prevHeld[ACTIONS[i]] = false;
+        this.justPressed[ACTIONS[i]] = false;
         this.buffers[ACTIONS[i]] = 0;
       }
     },
 
-    // Call once per fixed simulation step
-    update: function (dt) {
+    clearBuffers: function () {
+      for (var i = 0; i < ACTIONS.length; i++) {
+        this.buffers[ACTIONS[i]] = 0;
+        this.pendingPress[ACTIONS[i]] = false;
+      }
+    },
+
+    // Call once per fixed simulation step. Pass freezeBuffers=true during hitstop.
+    update: function (dt, freezeBuffers) {
       if (this.toast) {
         this.toast.timer -= dt;
         if (this.toast.timer <= 0) this.toast = null;
@@ -267,7 +288,7 @@ window.KP = window.KP || {};
         if (this.justPressed[name]) {
           this.buffers[name] = BUFFER_SEC;
           this.debug.lastAction = name;
-        } else if (this.buffers[name] > 0) {
+        } else if (!freezeBuffers && this.buffers[name] > 0) {
           this.buffers[name] = Math.max(0, this.buffers[name] - dt);
         }
       }

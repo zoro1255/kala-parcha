@@ -16,7 +16,10 @@ window.KP = window.KP || {};
     lastTs: 0,
     hitstop: 0,
     shake: 0,
+    shakeX: 0,
+    shakeY: 0,
     camX: 0,
+    prevCamX: 0,
     roomKey: 'bazaar:tapri',
     room: null,
     player: null,
@@ -55,27 +58,82 @@ window.KP = window.KP || {};
       this.resize();
       window.addEventListener('resize', function () { self.resize(); });
 
-      // Auto-pause on tab blur / hidden
-      window.addEventListener('blur', function () {
-        if (self.mode === 'play') {
-          self.prevMode = 'play';
+      // Auto-pause on tab blur / hidden across active & timed states; always wipe held inputs
+      var onBlur = function () {
+        KP.input.clearAll();
+        KP.audio.setPaused(true);
+        if (self.mode === 'play' || self.mode === 'rangoli' || self.mode === 'montage') {
+          self.prevMode = self.mode;
           self.mode = 'pause';
           self.blurPaused = true;
           self.menuIdx = 0;
         }
-      });
+      };
+      var onFocus = function () {
+        if (self.mode !== 'pause') KP.audio.setPaused(false);
+      };
+      window.addEventListener('blur', onBlur);
+      window.addEventListener('focus', onFocus);
       document.addEventListener('visibilitychange', function () {
-        if (document.hidden && self.mode === 'play') {
-          self.prevMode = 'play';
-          self.mode = 'pause';
-          self.blurPaused = true;
-          self.menuIdx = 0;
-        }
+        if (document.hidden) onBlur();
+        else onFocus();
       });
 
-      this.loadRoom(this.save.room ? this.save.area + ':' + this.save.room : 'bazaar:tapri', this.save.checkpointX, this.save.checkpointY);
+      // Always start at saved checkpoint room/coords so reloading never teleports into another room's coordinates
+      var startRoom = (this.save.checkpointArea || 'bazaar') + ':' + (this.save.checkpointRoom || 'tapri');
+      this.loadRoom(startRoom, this.save.checkpointX, this.save.checkpointY);
       this.lastTs = performance.now();
       requestAnimationFrame(function (ts) { self.frame(ts); });
+    },
+
+    hardResetState: function () {
+      this.save = KP.resetSave();
+      this.player = null;
+      this.boss = null;
+      this.enemies = [];
+      this.projectiles = [];
+      this.particles = [];
+      this.popups = [];
+      this.stamps = [];
+      this.dialogue = null;
+      this.montage = null;
+      this.rangoli = null;
+      this.ending = null;
+      this.hitstop = 0;
+      this.shake = 0;
+      this.shakeX = 0;
+      this.shakeY = 0;
+      this.bellTimer = 0;
+      this.bannerTimer = 0;
+      this.bannerText = '';
+      this.promptText = '';
+      this.menuIdx = 0;
+      this.shopTab = 0;
+      this.resetArmed = false;
+      this.blurPaused = false;
+      this.showPadDebug = false;
+      this.prevMode = 'play';
+      KP.input.clearAll();
+      KP.audio.setPaused(false);
+      this.loadRoom('bazaar:tapri', 112, 268);
+      this.mode = 'title';
+    },
+
+    adjustAge: function (delta, label) {
+      var oldAge = this.save.age;
+      this.save.age = Math.max(0, this.save.age + delta);
+      var newAge = this.save.age;
+      if (newAge !== oldAge) {
+        if (oldAge < 30 && newAge >= 30) {
+          this.save.puzzles.sarkariStamped = true;
+          this.showBanner('30 YRS PASSED — SARKARI DOOR STAMPED!');
+        } else if (oldAge < 100 && newAge >= 100) {
+          this.showBanner('PRALAYA BEGINS (100+ YRS)!');
+        } else if (label) {
+          KP.combat.addPop(this, this.player.x + this.player.w / 2, this.player.y - 28, label, delta > 0 ? '#ff7d6b' : '#75fff2', 1.0);
+        }
+        KP.persistSave(this.save);
+      }
     },
 
     resize: function () {
@@ -118,13 +176,14 @@ window.KP = window.KP || {};
         this.enemies.push(KP.combat.spawnEnemy(this.room.enemies[i], this.save.age));
       }
 
-      // Spawn aggressive Shadow-Echo corpse holding dropped karma!
+      // Spawn aggressive Case-File Shadow-Echo corpse even if karma was 0 (+25 bounty)
       if (this.save.corpse && this.save.corpse.area + ':' + this.save.corpse.room === roomKey) {
+        var ey = KP.clamp(this.save.corpse.y !== undefined ? this.save.corpse.y : 266, 120, 266);
         this.enemies.push(KP.combat.spawnEnemy({
           id: 999,
           type: 'shadow_echo',
           x: KP.clamp(this.save.corpse.x, 60, this.room.width - 80),
-          y: 266,
+          y: ey,
           corpseKarma: this.save.corpse.karma,
           habits: this.save.corpse.habits
         }, this.save.age));
@@ -142,6 +201,7 @@ window.KP = window.KP || {};
       }
 
       this.camX = KP.clamp(this.player.x - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
+      this.prevCamX = this.camX;
       this.showBanner(this.room.name);
       KP.persistSave(this.save);
     },
@@ -228,18 +288,17 @@ window.KP = window.KP || {};
     triggerPlayerDeath: function () {
       var self = this;
       var dropped = this.save.karma;
-      if (dropped > 0) {
-        this.save.corpse = {
-          area: this.save.area,
-          room: this.save.room,
-          x: this.player.x,
-          y: this.player.y,
-          karma: dropped,
-          ageAtDeath: this.save.age,
-          habits: Object.assign({}, this.save.flags.lastHabits)
-        };
-        this.save.karma = 0;
-      }
+      var replacedOld = !!this.save.corpse && this.save.corpse.karma > 0;
+      this.save.corpse = {
+        area: this.save.area,
+        room: this.save.room,
+        x: this.player.x,
+        y: this.player.y,
+        karma: dropped,
+        ageAtDeath: this.save.age,
+        habits: Object.assign({}, this.save.flags.lastHabits)
+      };
+      this.save.karma = 0;
       this.save.deaths++;
       this.save.caseCount++;
 
@@ -250,8 +309,12 @@ window.KP = window.KP || {};
         self.player.haldi = KP.calcMaxHaldi(self.save);
         self.player.state = 'idle';
         self.player.invuln = 1.2;
-        if (dropped > 0) {
-          self.showBanner('CORPSE ECHO HOLDS ' + dropped + ' KARMA');
+        if (replacedOld) {
+          self.showBanner('OLD ECHO LOST • NEW ECHO SPAWNED');
+        } else if (dropped > 0) {
+          self.showBanner('ECHO HOLDS ' + dropped + ' KARMA');
+        } else {
+          self.showBanner('CASE ECHO SPAWNED (+25 BOUNTY)');
         }
         self.mode = 'play';
       });
@@ -508,7 +571,8 @@ window.KP = window.KP || {};
         showing: true,
         showIdx: 0,
         timer: 0.45,
-        lit: -1
+        lit: -1,
+        litTimer: 0
       };
       this.mode = 'rangoli';
       KP.input.clearBuffers();
@@ -520,6 +584,10 @@ window.KP = window.KP || {};
       if (inp.pressed('pause')) {
         this.mode = 'play';
         return;
+      }
+      if (!rg.showing && rg.litTimer > 0) {
+        rg.litTimer -= dt;
+        if (rg.litTimer <= 0) rg.lit = -1;
       }
       if (rg.showing) {
         rg.timer -= dt;
@@ -547,6 +615,7 @@ window.KP = window.KP || {};
       if (pick >= 0) {
         KP.audio.playBell([523, 587, 659, 784][pick]);
         rg.lit = pick;
+        rg.litTimer = 0.2;
         if (pick === rg.seq[rg.input.length]) {
           rg.input.push(pick);
           if (rg.input.length === rg.seq.length) {
@@ -562,6 +631,8 @@ window.KP = window.KP || {};
               rg.round++;
               rg.seq.push(Math.floor(Math.random() * 4));
               rg.input = [];
+              rg.lit = -1;
+              rg.litTimer = 0;
               rg.showing = true;
               rg.showIdx = 0;
               rg.timer = 0.55;
@@ -570,6 +641,8 @@ window.KP = window.KP || {};
         } else {
           KP.audio.playPuzzleTick(false);
           rg.input = [];
+          rg.lit = -1;
+          rg.litTimer = 0;
           rg.showing = true;
           rg.showIdx = 0;
           rg.timer = 0.55;
@@ -713,9 +786,10 @@ window.KP = window.KP || {};
       var save = this.save;
       var items = 7;
       if (inp.pressed('pause')) {
-        this.mode = 'play';
+        this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' ? this.prevMode : 'play';
         this.blurPaused = false;
         this.resetArmed = false;
+        KP.audio.setPaused(false);
         return;
       }
       if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + items - 1) % items; this.resetArmed = false; KP.audio.playMenuMove(); }
@@ -731,8 +805,9 @@ window.KP = window.KP || {};
 
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
         if (this.menuIdx === 0) {
-          this.mode = 'play';
+          this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' ? this.prevMode : 'play';
           this.blurPaused = false;
+          KP.audio.setPaused(false);
         } else if (this.menuIdx === 3) {
           this.showPadDebug = !this.showPadDebug;
           KP.audio.playMenuMove();
@@ -744,36 +819,35 @@ window.KP = window.KP || {};
             this.resetArmed = true;
             KP.audio.playPuzzleTick(false);
           } else {
-            this.save = KP.resetSave();
-            this.player = null;
-            this.resetArmed = false;
-            this.loadRoom('bazaar:tapri', 112, 268);
-            this.mode = 'title';
+            this.hardResetState();
           }
         } else if (this.menuIdx === 6) {
           this.mode = 'title';
+          KP.audio.setPaused(false);
         }
       }
     },
 
     update: function (dt) {
       this.time += dt;
-      KP.input.update(dt);
+      KP.input.update(dt, this.hitstop > 0);
       if (KP.input.pressed('mute')) {
         this.save.muted = KP.audio.toggleMute();
         KP.persistSave(this.save);
       }
 
-      if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
-      if (this.bellTimer > 0) this.bellTimer = Math.max(0, this.bellTimer - dt);
+      if (this.bannerTimer > 0 && this.mode !== 'pause') this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+      if (this.bellTimer > 0 && this.mode !== 'pause') this.bellTimer = Math.max(0, this.bellTimer - dt);
 
       if (this.mode === 'title') {
+        KP.audio.setPaused(false);
         if (KP.input.pressed('confirm') || KP.input.pressed('jump') || KP.input.pressed('interact') || KP.input.pressed('attack')) {
           KP.audio.unlock();
           var firstTime = !this.save.started;
           this.save.started = true;
           this.mode = 'play';
-          this.loadRoom(this.save.area + ':' + this.save.room, this.save.checkpointX, this.save.checkpointY);
+          var cRoom = (this.save.checkpointArea || 'bazaar') + ':' + (this.save.checkpointRoom || 'tapri');
+          this.loadRoom(cRoom, this.save.checkpointX, this.save.checkpointY);
           if (firstTime && !this.save.flags.introSeen) {
             this.save.flags.introSeen = true;
             this.startDialogue(KP.getIntroDialogue(this.save));
@@ -800,30 +874,39 @@ window.KP = window.KP || {};
       if (this.mode === 'pause') { this.updatePause(); return; }
       if (this.mode === 'ending') {
         if (KP.input.pressed('confirm') || KP.input.pressed('jump')) {
-          this.save = KP.resetSave();
-          this.player = null;
-          this.loadRoom('bazaar:tapri', 112, 268);
-          this.mode = 'title';
+          this.hardResetState();
         }
         return;
       }
 
       // Active gameplay mode
       if (KP.input.pressed('pause')) {
+        this.prevMode = 'play';
         this.mode = 'pause';
         this.blurPaused = false;
         this.menuIdx = 0;
         this.resetArmed = false;
+        KP.audio.setPaused(true);
         return;
       }
 
       KP.audio.update(dt, this.room.area, this.save.age, !!(this.boss && !this.boss.dead));
 
+      // Fixed-timestep screen shake offset (identical speed on 60Hz, 120Hz, 144Hz!)
+      if (this.shake > 0.2) {
+        this.shakeX = Math.round((Math.random() - 0.5) * this.shake * 2);
+        this.shakeY = Math.round((Math.random() - 0.5) * this.shake * 2);
+        this.shake = Math.max(0, this.shake - dt * 24);
+      } else {
+        this.shake = 0;
+        this.shakeX = 0;
+        this.shakeY = 0;
+      }
+
       if (this.hitstop > 0) {
         this.hitstop = Math.max(0, this.hitstop - dt);
         return;
       }
-      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 24);
 
       KP.combat.updatePlayer(this, dt, this.room);
       KP.combat.updateEnemies(this, dt, this.room);
@@ -857,6 +940,7 @@ window.KP = window.KP || {};
       }
 
       // Camera smooth follow
+      this.prevCamX = this.camX;
       var targetCam = KP.clamp(this.player.x + this.player.w / 2 - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
       this.camX = KP.lerp(this.camX, targetCam, 0.14);
 
@@ -870,6 +954,7 @@ window.KP = window.KP || {};
 
     render: function () {
       var ctx = this.ctx;
+      var alpha = KP.clamp(this.acc / KP.FIXED_DT, 0, 1);
       var pal = KP.getPalette(this.room.area, this.save.age);
 
       if (this.mode === 'title') {
@@ -877,30 +962,48 @@ window.KP = window.KP || {};
         return;
       }
 
+      var rCamX = KP.lerp(this.prevCamX, this.camX, alpha);
       ctx.save();
-      if (this.shake > 0.2) {
-        var sx = Math.round((Math.random() - 0.5) * this.shake * 2);
-        var sy = Math.round((Math.random() - 0.5) * this.shake * 2);
-        ctx.translate(sx, sy);
+      if (this.shakeX || this.shakeY) {
+        ctx.translate(this.shakeX, this.shakeY);
       }
 
-      KP.world.drawBackground(ctx, this.room, this.camX, this.time, this.save.age, pal);
-      KP.world.drawRoom(ctx, this.room, this.camX, this.time, this.save, pal, this);
+      KP.world.drawBackground(ctx, this.room, rCamX, this.time, this.save.age, pal);
+      KP.world.drawRoom(ctx, this.room, rCamX, this.time, this.save, pal, this);
 
-      // World-space entities
+      // World-space entities (interpolated positions for smooth 120/144Hz motion!)
       ctx.save();
-      ctx.translate(-Math.round(this.camX), 0);
+      ctx.translate(-Math.round(rCamX), 0);
 
       for (var i = 0; i < this.enemies.length; i++) {
         if (!this.enemies[i].dead) {
-          KP.sprites.drawEnemy(ctx, this.enemies[i], this.time, this.save.age);
+          var en = this.enemies[i];
+          var origEx = en.x, origEy = en.y;
+          if (en.prevX !== undefined) {
+            en.x = KP.lerp(en.prevX, en.x, alpha);
+            en.y = KP.lerp(en.prevY, en.y, alpha);
+          }
+          KP.sprites.drawEnemy(ctx, en, this.time, this.save.age);
+          en.x = origEx; en.y = origEy;
         }
       }
       if (this.boss && !this.boss.dead) {
+        var origBx = this.boss.x, origBy = this.boss.y;
+        if (this.boss.prevX !== undefined) {
+          this.boss.x = KP.lerp(this.boss.prevX, this.boss.x, alpha);
+          this.boss.y = KP.lerp(this.boss.prevY, this.boss.y, alpha);
+        }
         KP.sprites.drawBoss(ctx, this.boss, this.time, this.save.age);
+        this.boss.x = origBx; this.boss.y = origBy;
       }
 
+      var origPx = this.player.x, origPy = this.player.y;
+      if (this.player.prevX !== undefined) {
+        this.player.x = KP.lerp(this.player.prevX, this.player.x, alpha);
+        this.player.y = KP.lerp(this.player.prevY, this.player.y, alpha);
+      }
       KP.sprites.drawPlayer(ctx, this.player, this.time);
+      this.player.x = origPx; this.player.y = origPy;
 
       // Projectiles
       for (var pr = 0; pr < this.projectiles.length; pr++) {

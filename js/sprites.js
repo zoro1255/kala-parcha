@@ -128,19 +128,19 @@ window.KP = window.KP || {};
       ctx.restore();
     },
 
-    drawThappaMarks: function (ctx, x, y, count, maxCount, t) {
+    drawThappaMarks: function (ctx, x, y, count, maxCount, t, termite) {
       if (count <= 0) return;
       var totalW = count * 7 - 1;
       var startX = Math.round(x - totalW / 2);
       var my = Math.round(y - 8 + Math.sin(t * 8) * 1.5);
       for (var i = 0; i < count; i++) {
         var mx = startX + i * 7;
-        r(ctx, mx, my, 6, 6, '#1a0709');
-        r(ctx, mx + 1, my + 1, 4, 4, i >= 3 ? '#ff3344' : '#ff5e47');
-        r(ctx, mx + 2, my + 2, 2, 2, '#ffe082');
+        r(ctx, mx, my, 6, 6, termite ? '#0c0806' : '#1a0709');
+        r(ctx, mx + 1, my + 1, 4, 4, termite ? '#5e4326' : (i >= 3 ? '#ff3344' : '#ff5e47'));
+        r(ctx, mx + 2, my + 2, 2, 2, termite ? '#ffd46b' : '#ffe082');
       }
-      if (count >= maxCount) {
-        ctx.strokeStyle = '#ffe082';
+      if (termite || count >= maxCount) {
+        ctx.strokeStyle = termite ? '#ff9f43' : '#ffe082';
         ctx.lineWidth = 1;
         ctx.strokeRect(startX - 1.5, my - 1.5, totalW + 3, 9);
       }
@@ -253,6 +253,12 @@ window.KP = window.KP || {};
         r(ctx, 7, -20 + bob, 14, 3, '#ff4d6d'); // mirrored blade
       }
 
+      // Guard stance shield visual for Parry-Echo
+      if (e.state === 'guard') {
+        r(ctx, 8, -28 + bob, 4, 20, '#ffffff');
+        r(ctx, 11, -25 + bob, 2, 14, '#75fff2');
+      }
+
       // Telegraph! WHITE glint = parryable, RED flash = unparryable (must jump/dash!)
       if (e.state === 'windup') {
         if (e.unparryable) {
@@ -284,7 +290,13 @@ window.KP = window.KP || {};
         r(ctx, bx, byy, bw, 3, '#3b1e1e');
         r(ctx, bx, byy, bw * KP.clamp(e.hp / e.maxHp, 0, 1), 3, e.type === 'shadow_echo' ? '#b64eff' : '#e63946');
       }
-      Sprites.drawThappaMarks(ctx, e.x + e.w / 2, e.y - 6, e.thappa, KP.calcMaxThappa(KP.game ? KP.game.save : { upgrades: {} }), t);
+      Sprites.drawThappaMarks(ctx, e.x + e.w / 2, e.y - 6, e.thappa, KP.calcMaxThappa(KP.game ? KP.game.save : { upgrades: {} }), t, e.termite);
+      if (e.type === 'shadow_echo' && e.echoMode) {
+        ctx.fillStyle = '#d991ff';
+        ctx.font = 'bold 6px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(e.echoMode.toUpperCase() + ' ECHO', Math.round(e.x + e.w / 2), Math.round(e.y - 16));
+      }
     },
 
     drawBoss: function (ctx, b, t, age) {
@@ -397,6 +409,12 @@ window.KP = window.KP || {};
         }
       }
 
+      // Guard stance for Kaga mirroring Parry Window upgrade
+      if (b.state === 'guard') {
+        r(ctx, 20, -68 + bob, 5, 42, '#fff');
+        r(ctx, 24, -62 + bob, 3, 30, '#75fff2');
+      }
+
       // Stagger stars
       if (b.state === 'stagger') {
         for (var k = 0; k < 3; k++) {
@@ -406,7 +424,7 @@ window.KP = window.KP || {};
       }
 
       ctx.restore();
-      Sprites.drawThappaMarks(ctx, b.x + b.w / 2, b.y - 10, b.thappa, KP.calcMaxThappa(KP.game ? KP.game.save : { upgrades: {} }), t);
+      Sprites.drawThappaMarks(ctx, b.x + b.w / 2, b.y - 10, b.thappa, KP.calcMaxThappa(KP.game ? KP.game.save : { upgrades: {} }), t, b.termite);
     },
 
     drawNpc: function (ctx, npc, t, age) {
@@ -451,12 +469,14 @@ window.KP = window.KP || {};
       ctx.restore();
     },
 
-    drawChaiTapri: function (ctx, x, y, t, age, pal) {
+    drawChaiTapri: function (ctx, x, y, t, age, pal, area) {
       // Iconic roadside Chai Tapri checkpoint stall (ages across decades!)
       ctx.save();
       var cx = Math.round(x);
       var by = Math.round(y);
       var decay = age >= 60 ? 2 : (age >= 30 ? 1 : 0);
+      var areaSigns = { bazaar: 'TAPRI #04', sarkari: 'CANTEEN B-12', stepwell: 'BAOLI CHAI', roof: 'LAST STOP' };
+      var sign = area === 'bazaar' ? (age >= 80 ? 'CHAI GEN-3' : (age >= 40 ? 'SHARMA CHAI' : 'TAPRI #04')) : (areaSigns[area] || 'TAPRI #04');
 
       // Bamboo/iron posts
       r(ctx, cx - 34, by - 58, 4, 58, decay === 2 ? '#3d302a' : '#5e3d28');
@@ -471,7 +491,7 @@ window.KP = window.KP || {};
       ctx.fillStyle = decay === 2 ? '#d97654' : '#ffe082';
       ctx.font = 'bold 8px "Courier New", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(age >= 80 ? 'CHAI GEN-3' : (age >= 40 ? 'SHARMA CHAI' : 'TAPRI #04'), cx, by - 67);
+      ctx.fillText(sign, cx, by - 67);
       // Hanging warm filament bulb
       var bulbGlow = 0.25 + Math.sin(t * 7) * 0.08;
       ctx.fillStyle = 'rgba(255, 212, 107, ' + bulbGlow + ')';
