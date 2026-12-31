@@ -876,16 +876,37 @@ window.KP = window.KP || {};
       setupBrush(ctx, 2.0);
 
       if (who === 'jhingur') {
-        ctx.fillStyle = RUST; ctx.beginPath(); ctx.moveTo(10, 64); ctx.quadraticCurveTo(32, 42, 54, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = INDIGO; ctx.beginPath(); ctx.ellipse(32, 45, 19, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(32, 29, 13, 15, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = SKIN_DK; ctx.beginPath(); ctx.arc(24, 31, 8, 1.0, 3.8); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(17, 26); ctx.quadraticCurveTo(28, 4, 48, 20); ctx.lineTo(46, 28); ctx.lineTo(22, 24); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(30, 12); ctx.quadraticCurveTo(40, 2, 44, 15); ctx.fill();
-        ctx.fillStyle = PAPER; ctx.beginPath(); ctx.ellipse(27, 28, 3.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(38, 28, 3.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(28, 28, 1.8, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(39, 28, 1.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#4a181c'; ctx.beginPath(); ctx.ellipse(32, 38, 4.5, mouthOpen ? 3.8 : 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Rogue tunic + flowing indigo gamcha scarf + neck shadow
+        ctx.fillStyle = RUST; ctx.beginPath(); ctx.moveTo(6, 64); ctx.quadraticCurveTo(32, 42, 58, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = RUST_DK; ctx.beginPath(); ctx.moveTo(10, 64); ctx.quadraticCurveTo(22, 52, 26, 64); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = SKIN_DK; ctx.fillRect(28, 40, 8, 9);
+        ctx.fillStyle = INDIGO;
+        ctx.beginPath(); ctx.moveTo(12, 52); ctx.quadraticCurveTo(32, 40, 52, 52); ctx.quadraticCurveTo(48, 59, 32, 54); ctx.quadraticCurveTo(16, 59, 12, 52); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Ears + contoured teenage face + warm cheek shade
+        ctx.fillStyle = SKIN;
+        ctx.beginPath(); ctx.ellipse(19, 29, 3, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(45, 29, 3, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(32, 29, 13, 14.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = SKIN_DK; ctx.beginPath(); ctx.arc(24, 31, 7.8, 1.0, 3.7); ctx.fill();
+        // Windswept Kalighat hair tufts
+        ctx.fillStyle = INK;
+        ctx.beginPath(); ctx.moveTo(17, 26); ctx.quadraticCurveTo(22, 6, 40, 9); ctx.quadraticCurveTo(48, 12, 47, 26); ctx.quadraticCurveTo(34, 15, 17, 26); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(28, 11); ctx.quadraticCurveTo(39, 1, 45, 12); ctx.quadraticCurveTo(38, 9, 32, 14); ctx.closePath(); ctx.fill();
+        // Determined brows + almond eyes + catchlights + nose bridge
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.moveTo(21.5, 23.5); ctx.quadraticCurveTo(26, 21.5, 29.5, 24); ctx.moveTo(34.5, 24); ctx.quadraticCurveTo(38, 21.5, 42.5, 23.5); ctx.stroke();
+        setupBrush(ctx, 1.2);
+        ctx.fillStyle = PAPER;
+        ctx.beginPath(); ctx.ellipse(25.5, 28, 3.6, 2.4, -0.04, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(38.5, 28, 3.6, 2.4, 0.04, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK;
+        ctx.beginPath(); ctx.arc(26.2, 28, 1.7, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(38.8, 28, 1.7, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = PAPER;
+        ctx.fillRect(26.6, 26.8, 1, 1); ctx.fillRect(39.2, 26.8, 1, 1);
+        ctx.strokeStyle = SKIN_DK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(32, 27); ctx.quadraticCurveTo(34, 32, 31, 34); ctx.stroke();
+        ctx.fillStyle = '#4a181c'; ctx.beginPath(); ctx.ellipse(32, 38.5, 4.2, mouthOpen ? 3.5 : 1.3, 0, 0, Math.PI * 2); ctx.fill();
       } else if (who === 'chaiwala') {
         var gs = age >= 80; var old = age >= 45 && !gs;
         ctx.fillStyle = gs ? INDIGO : (old ? OCHRE : KHADI);
@@ -897,8 +918,8 @@ window.KP = window.KP || {};
         ctx.fillStyle = SKIN;
         ctx.beginPath(); ctx.ellipse(18, 29, 3.2, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.ellipse(46, 29, 3.2, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(32, 29, 13.5, 15.5, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = SKIN_DK; ctx.beginPath(); ctx.arc(24, 31, 8.5, 1.0, 3.7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(32, 29, 13.5, 15.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = SKIN_DK; ctx.beginPath(); ctx.arc(24, 31, 8.5, 1.0, 3.7); ctx.fill();
         // Hair + brow arches + almond eyes + nose bridge
         ctx.fillStyle = old ? KHADI : INK;
         ctx.beginPath(); ctx.moveTo(18, 24); ctx.quadraticCurveTo(22, 8, 32, 9); ctx.quadraticCurveTo(44, 9, 46, 24); ctx.quadraticCurveTo(32, 16, 18, 24); ctx.closePath(); ctx.fill();
@@ -920,45 +941,129 @@ window.KP = window.KP || {};
         }
         ctx.fillStyle = '#4a181c'; ctx.beginPath(); ctx.ellipse(32, 40.5, 4.2, mouthOpen ? 3.2 : 1.1, 0, 0, Math.PI * 2); ctx.fill();
       } else if (who === 'engineer') {
-        ctx.fillStyle = INDIGO; ctx.beginPath(); ctx.moveTo(8, 64); ctx.quadraticCurveTo(32, 44, 56, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(32, 30, 13, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = OCHRE; ctx.beginPath(); ctx.arc(32, 22, 14, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(24, 26, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(40, 26, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#3b1515'; ctx.beginPath(); ctx.ellipse(32, 39, 5, mouthOpen ? 3.8 : 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Mechanic tunic + rust vest strap + neck shadow
+        ctx.fillStyle = INDIGO; ctx.beginPath(); ctx.moveTo(6, 64); ctx.quadraticCurveTo(32, 42, 58, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = RUST; ctx.beginPath(); ctx.moveTo(14, 64); ctx.quadraticCurveTo(32, 47, 50, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = SKIN_DK; ctx.fillRect(28, 42, 8, 8);
+        // Ears + contoured face + cheek smudge
+        ctx.fillStyle = SKIN;
+        ctx.beginPath(); ctx.ellipse(18, 30, 3, 4.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(46, 30, 3, 4.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(32, 30, 13.5, 14.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = SKIN_DK; ctx.beginPath(); ctx.arc(24, 31, 8, 1.0, 3.7); ctx.fill();
+        // Knotted ochre bandana + trailing tie
+        ctx.fillStyle = OCHRE;
+        ctx.beginPath(); ctx.moveTo(17, 24); ctx.quadraticCurveTo(22, 8, 43, 12); ctx.quadraticCurveTo(47, 16, 47, 24); ctx.quadraticCurveTo(32, 18, 17, 24); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(16, 20); ctx.lineTo(8, 28); ctx.lineTo(14, 31); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Brass strap + welder goggles (brass lens left, clear almond eye right)
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(18, 26); ctx.lineTo(46, 26); ctx.stroke();
+        setupBrush(ctx, 1.6);
+        ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(25, 26.5, 5.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(239,226,198,0.65)'; ctx.beginPath(); ctx.ellipse(23.5, 24.5, 2.2, 1.2, -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(39.5, 26.5, 5.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(40, 26.5, 2.0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = SKIN_DK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(32, 28); ctx.quadraticCurveTo(34, 33, 31, 35); ctx.stroke();
+        ctx.fillStyle = 'rgba(23,17,16,0.28)'; ctx.beginPath(); ctx.ellipse(24, 36, 3.2, 1.8, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3b1515'; ctx.beginPath(); ctx.ellipse(32, 39.5, 4.6, mouthOpen ? 3.8 : 1.4, 0, 0, Math.PI * 2); ctx.fill();
       } else if (who === 'auntie' || who === 'chappali') {
         var boss = who === 'chappali';
-        ctx.fillStyle = boss ? '#8a1e29' : '#9c2d3a'; ctx.beginPath(); ctx.moveTo(6, 64); ctx.quadraticCurveTo(32, 40, 58, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = SKIN; ctx.beginPath(); ctx.ellipse(32, 30, 14, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = boss ? '#8a1e29' : '#9c2d3a'; ctx.beginPath(); ctx.moveTo(4, 64); ctx.quadraticCurveTo(32, 40, 60, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Draped saree border + brass/ochre pallu
+        ctx.strokeStyle = BRASS; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(10, 60); ctx.quadraticCurveTo(30, 47, 52, 62); ctx.stroke();
+        setupBrush(ctx, 2.0);
+        ctx.fillStyle = SKIN_DK; ctx.fillRect(28, 41, 8, 8);
+        // Side bun with brass hairpin + contoured head
         ctx.fillStyle = age >= 50 && !boss ? KHADI : INK;
-        ctx.beginPath(); ctx.arc(14, 20, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(32, 22, 14, Math.PI, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = VERM; ctx.beginPath(); ctx.arc(32, 23, 2.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = boss ? VERM : PAPER; ctx.beginPath(); ctx.ellipse(25, 29, 4.2, 2.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(39, 29, 4.2, 2.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#3b0e14'; ctx.beginPath(); ctx.ellipse(32, 39, 5.5, mouthOpen ? 4 : 1.8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(14, 21, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = BRASS; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(8, 13); ctx.lineTo(20, 27); ctx.stroke();
+        setupBrush(ctx, 2.0);
+        ctx.fillStyle = SKIN;
+        ctx.beginPath(); ctx.ellipse(46, 30, 2.8, 4.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(32, 30, 13.5, 14.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = SKIN_DK; ctx.beginPath(); ctx.arc(24, 31, 8, 1.0, 3.7); ctx.fill();
+        ctx.fillStyle = age >= 50 && !boss ? KHADI : INK;
+        ctx.beginPath(); ctx.moveTo(18, 25); ctx.quadraticCurveTo(22, 8, 32, 9); ctx.quadraticCurveTo(44, 9, 46, 25); ctx.quadraticCurveTo(32, 16, 18, 25); ctx.closePath(); ctx.fill();
+        // Bindi + sharp Kalighat arched brows + kohl almond eyes
+        ctx.fillStyle = VERM; ctx.beginPath(); ctx.arc(32, 22, boss ? 2.6 : 1.9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = INK; ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.moveTo(20, 25); ctx.quadraticCurveTo(25, boss ? 20 : 21.5, 30, boss ? 25.5 : 24);
+        ctx.moveTo(34, boss ? 25.5 : 24); ctx.quadraticCurveTo(39, boss ? 20 : 21.5, 44, 25); ctx.stroke();
+        setupBrush(ctx, 1.4);
+        ctx.fillStyle = boss ? '#f2a49c' : PAPER;
+        ctx.beginPath(); ctx.ellipse(25, 29, 4.1, 2.4, boss ? 0.14 : -0.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(39, 29, 4.1, 2.4, boss ? -0.14 : 0.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = boss ? VERM : INK;
+        ctx.beginPath(); ctx.arc(25.5, 29, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(38.5, 29, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = SKIN_DK; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(32, 28); ctx.quadraticCurveTo(34, 33, 31, 35); ctx.stroke();
+        if (boss) {
+          ctx.strokeStyle = BRASS_LT; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.arc(34.5, 34, 2.4, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = '#3b0e14'; ctx.beginPath(); ctx.ellipse(32, 39.5, 5.2, mouthOpen ? 4 : 1.5, 0, 0, Math.PI * 2); ctx.fill();
       } else if (who === 'yaksha') {
-        ctx.fillStyle = '#706240'; ctx.beginPath(); ctx.moveTo(4, 64); ctx.quadraticCurveTo(32, 42, 60, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = ASURA; ctx.beginPath(); ctx.ellipse(32, 32, 15, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Uniformed greatcoat shoulders + vermilion sash + brass badge
+        ctx.fillStyle = '#706240'; ctx.beginPath(); ctx.moveTo(3, 64); ctx.quadraticCurveTo(32, 41, 61, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = VERM; ctx.beginPath(); ctx.moveTo(12, 64); ctx.lineTo(28, 46); ctx.lineTo(35, 48); ctx.lineTo(21, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(41, 56, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Contoured asura jaw + ridges on sweeping bull horns
+        ctx.fillStyle = ASURA;
+        ctx.beginPath(); ctx.ellipse(32, 32, 15, 14.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ASURA_DK; ctx.beginPath(); ctx.arc(23, 34, 8.5, 1.0, 3.7); ctx.fill();
         ctx.fillStyle = PAPER;
-        ctx.beginPath(); ctx.moveTo(18, 22); ctx.quadraticCurveTo(6, 8, 15, 4); ctx.quadraticCurveTo(18, 16, 22, 22); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(46, 22); ctx.quadraticCurveTo(58, 8, 49, 4); ctx.quadraticCurveTo(46, 16, 42, 22); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#2d3933'; ctx.beginPath(); ctx.moveTo(13, 20); ctx.quadraticCurveTo(32, 10, 51, 20); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = BRASS_LT; ctx.beginPath(); ctx.arc(25, 30, 3, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(39, 30, 3, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1f0d0f'; ctx.beginPath(); ctx.ellipse(32, 40, 7, mouthOpen ? 3.5 : 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(18, 22); ctx.quadraticCurveTo(5, 8, 15, 3); ctx.quadraticCurveTo(18, 16, 22, 22); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(46, 22); ctx.quadraticCurveTo(59, 8, 49, 3); ctx.quadraticCurveTo(46, 16, 42, 22); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(23,17,16,0.35)'; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(12, 15); ctx.lineTo(17, 13); ctx.moveTo(11, 10); ctx.lineTo(16, 9);
+        ctx.moveTo(52, 15); ctx.lineTo(47, 13); ctx.moveTo(53, 10); ctx.lineTo(48, 9); ctx.stroke();
+        setupBrush(ctx, 2.0);
+        // Visor cap + crest
+        ctx.fillStyle = '#2d3933'; ctx.beginPath(); ctx.moveTo(12, 21); ctx.quadraticCurveTo(32, 9, 52, 21); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(32, 15, 2.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Fierce brows + amber slit eyes + walrus mustache
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(19, 25); ctx.lineTo(29, 29); ctx.moveTo(45, 25); ctx.lineTo(35, 29); ctx.stroke();
+        ctx.fillStyle = BRASS_LT;
+        ctx.beginPath(); ctx.ellipse(25, 30.5, 3.6, 2.1, 0.16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(39, 30.5, 3.6, 2.1, -0.16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = INK; ctx.fillRect(24.5, 29.5, 1.4, 2.4); ctx.fillRect(38.5, 29.5, 1.4, 2.4);
+        ctx.beginPath(); ctx.moveTo(18, 38); ctx.quadraticCurveTo(32, 33, 46, 38); ctx.quadraticCurveTo(40, 44, 32, 40); ctx.quadraticCurveTo(24, 44, 18, 38); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#1f0d0f'; ctx.beginPath(); ctx.ellipse(32, 43, 6.2, mouthOpen ? 3.2 : 1.0, 0, 0, Math.PI * 2); ctx.fill();
       } else if (who === 'kaga') {
-        ctx.fillStyle = '#140f12'; ctx.beginPath(); ctx.moveTo(4, 64); ctx.quadraticCurveTo(32, 42, 60, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#1c151c'; ctx.beginPath(); ctx.ellipse(27, 29, 13, 15, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = BRASS; ctx.beginPath(); ctx.moveTo(35, 25); ctx.quadraticCurveTo(54, 28, 59, 38); ctx.lineTo(35, 36); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(31, 26, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = BRASS_LT; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = VERM; ctx.beginPath(); ctx.arc(32, 26, 2.5, 0, Math.PI * 2); ctx.fill();
-      } else { // Vintage PA horn megaphone
+        // Stolen-shadow cloak + tucked crimson court slip
+        ctx.fillStyle = '#140f12'; ctx.beginPath(); ctx.moveTo(3, 64); ctx.quadraticCurveTo(32, 41, 61, 64); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PAPER; ctx.save(); ctx.translate(18, 54); ctx.rotate(-0.22); ctx.fillRect(-5, -7, 10, 13); ctx.strokeRect(-5, -7, 10, 13); ctx.fillStyle = VERM; ctx.fillRect(-4, -2, 8, 3); ctx.restore();
+        // Ruffled crown feather crest + head
+        ctx.fillStyle = '#1c151c';
+        ctx.beginPath(); ctx.moveTo(18, 18); ctx.lineTo(10, 11); ctx.lineTo(22, 14); ctx.lineTo(20, 6); ctx.lineTo(30, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(27, 29, 13, 15, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Curved brass-rimmed beak (lower mandible animates on talking!)
+        ctx.fillStyle = BRASS;
+        ctx.beginPath(); ctx.moveTo(34, 24); ctx.quadraticCurveTo(54, 26, 60, 36); ctx.lineTo(35, 32); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8c6326';
+        ctx.beginPath(); ctx.moveTo(34, 32); ctx.lineTo(52, mouthOpen ? 40 : 35); ctx.lineTo(34, mouthOpen ? 39 : 36); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Brass monocle + thin chain + crimson pupil
+        ctx.strokeStyle = BRASS; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(28, 31); ctx.quadraticCurveTo(22, 42, 24, 52); ctx.stroke();
+        ctx.fillStyle = PAPER; ctx.beginPath(); ctx.arc(31, 25.5, 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = BRASS_LT; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = VERM; ctx.beginPath(); ctx.arc(32, 25.5, 2.5, 0, Math.PI * 2); ctx.fill();
+      } else { // Vintage PA horn megaphone with mounting bracket & rivets
+        ctx.fillStyle = '#3d3028'; ctx.fillRect(10, 36, 6, 20); ctx.strokeRect(10, 36, 6, 20);
         ctx.fillStyle = KHADI_DK;
-        ctx.beginPath(); ctx.moveTo(14, 26); ctx.lineTo(44, 12); ctx.lineTo(44, 52); ctx.lineTo(14, 38); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#5e4b3c'; ctx.beginPath(); ctx.ellipse(44, 32, 5, 20, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(14, 26); ctx.lineTo(44, 11); ctx.lineTo(44, 53); ctx.lineTo(14, 38); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#5e4b3c'; ctx.beginPath(); ctx.ellipse(44, 32, 6, 21, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#241815'; ctx.beginPath(); ctx.ellipse(44, 32, 3.2, 13, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(19, 32, 1.5, 0, Math.PI * 2); ctx.fill();
         if (mouthOpen) {
           ctx.strokeStyle = BRASS_LT; ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.arc(50, 32, 8, -0.7, 0.7); ctx.stroke();
+          ctx.beginPath(); ctx.arc(50, 32, 7, -0.7, 0.7); ctx.stroke();
+          ctx.beginPath(); ctx.arc(53, 32, 11, -0.6, 0.6); ctx.stroke();
         }
       }
 

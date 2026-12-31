@@ -18,16 +18,28 @@ window.KP = window.KP || {};
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, KP.W, 300);
 
-      // Hand-inked crescent moon / red audit seal (cutout matched to sky gradient!)
+      // Hand-inked true-path crescent moon / Pralaya red audit seal (100% transparent to sky gradient!)
       var mx = moonXOverride !== undefined ? moonXOverride : (328 - camX * 0.05);
       var my = moonXOverride !== undefined ? 58 : 74;
-      var skyAtMoon = KP.mixColor(pal.skyTop, pal.skyBot, KP.clamp((my / 300) / 0.68, 0, 1));
+      var mR = age >= 100 ? 30 : 25;
+      var mAng = 0.24 * Math.PI;
+      var mCx = age >= 100 ? mR * 0.42 : -mR * 0.04;
       ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(-0.3);
       ctx.fillStyle = age >= 100 ? VERM : KP.mixColor(PAPER, '#d98462', KP.clamp(age / 100, 0, 1));
-      ctx.beginPath(); ctx.arc(mx, my, age >= 100 ? 32 : 25, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
-      ctx.fillStyle = skyAtMoon;
-      ctx.beginPath(); ctx.arc(mx + 9, my - 5, age >= 100 ? 17 : 21, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, mR, mAng, -mAng, false);
+      ctx.quadraticCurveTo(mCx, 0, Math.cos(mAng) * mR, Math.sin(mAng) * mR);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
+      // Subtle Kalighat brush shading inside moon belly
+      ctx.strokeStyle = age >= 100 ? 'rgba(23,17,16,0.35)' : 'rgba(125,105,68,0.28)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(0, 0, mR - 4.5, 0.55 * Math.PI, 1.45 * Math.PI, false);
+      ctx.stroke();
       ctx.restore();
 
       // Far parallax hand-drawn silhouettes (varying irregular domes, cracked towers, chhatris)

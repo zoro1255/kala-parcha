@@ -30,26 +30,34 @@ Mnemonic: **"J = Jab, K = Kavach (shield), L = Lunge, H = Haldi (heal)"**
 On-screen glyphs swap automatically when a gamepad sends input. Browsers only expose connected controllers after pressing a button. Toggle the live **Gamepad Debug Overlay** inside the Pause menu (`Esc`).
 
 ## Core Mechanics
-- **Parry-First Combat:** White 4-point glint = parryable (`K`) for `TING!` sparks, hitstop, posture stagger, and projectile reflection. Red `!` flash = unparryable, must jump or dash (`L`).
-- **Thappa Seals (`U` Detonate):** Jabs and parries stamp glowing red carbon-copy seals on enemies. Press `U` to slam a giant `CANCELLED` / `REJECTED!` seal for scaled burst damage, hitstop, and gore.
-- **Decade Erosion (+10 Years Per Death):** Every death stamps a new **Case Number** (`KP/YYYY/####`), drops your karma on an aggressive **Shadow-Echo** corpse (defeat it to recover karma; perfect-parry it for bonus karma), and fast-forwards Patal by **10 years** — shifting palettes, NPC generations, dialogue, enemy scaling, and physical room geometry.
-- **Tatkal Fast-Forward:** Voluntarily spend `+10 years` at any **Chai Tapri** checkpoint to bypass time-gated locks or hunt higher-karma aged enemies.
-- **Pralaya Cap (100+ Years):** Patal enters crimson-ash **Pralaya** with tougher foes and altered final arena dialogue; the game remains completable.
+- **Core Mechanics (Upgraded):**
+  - **Parry-First Combat:** White 4-point glint = parryable (`K`) for `TING!` sparks, hitstop, posture stagger, and projectile reflection. Red `!` flash = unparryable, must jump or dash (`L`).
+  - **Thappa Seals (`U` Detonate):** Jabs and parries stamp glowing red carbon-copy seals on enemies. Press `U` to slam a giant `CANCELLED` / `REJECTED!` seal over scanned dry-brush ink washes.
+  - **Backdated Ink:** Pressing `U` on an empty whiff backdates your file `+1 year`; detonating a max-stack seal rewinds `-1 year`.
+  - **Termite / Deemak Seals:** Seals left ticking past `4.0 s` turn dark and chewed, bursting for `+35%` damage and dropping a `+15` karma **FILE SHARD**.
+  - **Case-File Echoes:** Every death stamps a new **Case Number** (`KP/YYYY/####`), spawns a torn-ink **Shadow-Echo** mirroring your play habits (`parry`/`dash`/`rush`), and fast-forwards Patal by **10 years**.
+- **Intro Cutscene:** 5-scene Earth → chills → crow steals shadow → culvert rift → Patal transformation (schoolboy uniform → Patal Rogue with steel chai-strainer blade).
+- **Mobile & Responsive Controls:** DPR-capped (`<=2`) 16:9 scaling with `viewport-fit=cover`, portrait rotate prompt, `>=48px` DOM menus/SVG icons, floating multi-touch joystick + 3 right buttons (`JAB`/`KAV`/`JMP`) + dynamic context pill (`USE`/`STAMP`/`DASH`), teach-by-doing tutorial, and Pause settings for button size, opacity, left/right swap, and auto-hide on keyboard.
+- **Decade Erosion (+10 Years Per Death) & Tatkal Fast-Forward:** Deaths and optional **Chai Tapri** skips advance Patal by `10 years` — shifting palettes, NPC generations, dialogue, enemy scaling, and physical room geometry. Caps at **Pralaya** (`100+ years`), still completable.
 - **Sahayata Assists:** Zero-judgment Pause menu sliders for Parry Window (`1.0x–2.0x`) and Damage Taken (`30%–100%`).
 - **Persistence:** Progress auto-saves to `localStorage` under `kala_parcha_save_v1`. Use **Reset Save** (double-confirm) in the Pause menu to start over.
+
+## Live Demo
+- **Cloudflare Workers:** https://kala-parcha.zoro78982.workers.dev/
 
 ## Areas, Puzzles & Bosses
 1. **Sunken Bazaar** (Hub): Chai Tapri #04, 3-generation Chai-wala lineage, **Jugaad Engineer** (8-node skill tree + 3 Totka slots), **Gossip Auntie**, **Rangoli Lock** (3-round directional dot puzzle → **Kalava Thread**).
 2. **Sarkari Underworld**: **The Sarkari Door** ("File processing time: 30 years" — open via deaths, Tatkal skips, or the hidden **Audit Time-Skip Lever**), **Nazar Battu** on the upper shelf, **Boss 1: Gate-Inspector Yaksha** (ring the Gate Bell to stagger; unlocks **Vayu Chhalang** double jump).
-3. **Stepwell Depths**: **Baoli Sluice Valves** (bell-tone hint order: `HIGH (2) → MID (1) → LOW (3)` → drains basin for **Nimbu-Mirchi**), **Diya Mirrors** (rotate all 4 brass lamps to lit), **Boss 2: Chappali, the Slipper Rakshasi**.
+3. **Stepwell Depths**: **Baoli Sluice Valves** (bell-tone hint order: `HIGH (2) → MID (1) → LOW (3)` → drains basin for **Nimbu-Mirchi**), **Diya Mirrors** (rotate all 4 brass lamps to lit), **Boss 2: Chappali, the Grievance Inspector**.
 4. **Roof of the World**: Final bridge & **Boss 3: Kaga, the Collector** (mirrors your moveset; Phase 3 uses your upgrades against you; **3 endings** based on world age: `<50y` Good, `50–99y` Bittersweet, `100+y` Pralaya).
 
 ## Credits & Third-Party Assets
 - **Ink & cotton-rag paper textures** (`assets/textures/ink.png`, `assets/textures/paper.jpg`): adapted from **Stray Ink** by **Ayeaka** (`https://ayeaka.itch.io/stray-ink`), licensed under **CC BY-SA 4.0** (cropped/recolored/downscaled for web performance). Adapted texture files are shared under CC BY-SA 4.0.
-- All code, dialogue, WebAudio synthesis, and procedural character/world art are original to this project.
+- All code, dialogue, WebAudio synthesis, and procedural Kalighat-ink character/world art are original to this project.
 
 ## Technical Details
-- Pure HTML + CSS + vanilla JS (`index.html`, `styles.css`, `js/*.js`).
-- Internal canvas resolution `640×360`, integer-scaled with `imageSmoothingEnabled = false`.
-- Fixed-timestep `60 Hz` accumulator (`dt` clamped to `0.05 s`), auto-pause on tab blur.
-- Synthesized WebAudio (`tanpura` drone, `tabla` rhythm loop, FM parry `TING`, stamp detonation bass/noise, bell tones, PA chime, dialogue blips, death gong).
+- Pure HTML + CSS + vanilla JS (`index.html`, `styles.css`, `js/*.js`), classic `<script>` tags (zero build step, works offline via `file://`).
+- Internal logical canvas `640×360`, DPR-capped sharp scaling (`imageSmoothingEnabled = true`) in a Kalighat-ink & woodblock handbill palette.
+- Opt-in PNG sprite-sheet loader (`js/anim.js`) ready for drop-in hand-drawn sprite sheets under `assets/sprites/`.
+- Fixed-timestep `60 Hz` accumulator (`dt` clamped to `0.05 s`), interpolated rendering, auto-pause on tab blur / `visibilitychange`.
+- Synthesized WebAudio (`tanpura` drone, `tabla` rhythm loop, FM parry `TING`, stamp detonation bass/noise, bell tones, PA chime, dialogue blips, death gong) with voice cap and mobile suspend/resume.
