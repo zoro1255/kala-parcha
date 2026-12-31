@@ -32,6 +32,22 @@
       </div>
     </div>
 
+    <!-- Clutter-free mobile touch controls (auto-hidden when keyboard/gamepad is active) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+      <div id="touch-tutorial" class="touch-tutorial hidden"></div>
+      <div id="touch-stick-zone" class="touch-stick-zone" aria-hidden="true">
+        <div id="touch-stick-base" class="touch-stick-base">
+          <div id="touch-stick-knob" class="touch-stick-knob"></div>
+        </div>
+      </div>
+      <div id="touch-btn-cluster" class="touch-btn-cluster">
+        <button id="touch-ctx" class="t-btn t-ctx ctx-dash" type="button" aria-label="Context action">DASH</button>
+        <button id="touch-parry" class="t-btn t-parry" type="button" aria-label="Kavach Parry">KAV</button>
+        <button id="touch-jump" class="t-btn t-jump" type="button" aria-label="Jump">JMP</button>
+        <button id="touch-jab" class="t-btn t-jab" type="button" aria-label="Jab Attack">JAB</button>
+      </div>
+    </div>
+
     <div id="aria-status" class="sr-only" aria-live="polite"></div>
   </div>
   <!-- Classic script tags (no ES modules) so file:// and static servers both work cleanly -->
@@ -44,6 +60,7 @@
   <script src="js/combat.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/dom-ui.js"></script>
+  <script src="js/touch.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

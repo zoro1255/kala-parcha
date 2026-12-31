@@ -49,9 +49,12 @@ window.KP = window.KP || {};
   ];
 
   var Input = {
-    mode: 'keyboard', // 'keyboard' | 'gamepad'
+    mode: 'keyboard', // 'keyboard' | 'gamepad' | 'touch'
     keysDown: {},
     pendingPress: {},
+    touchAxis: { x: 0, y: 0 },
+    touchHeld: {},
+    touchPending: {},
     held: {},
     prevHeld: {},
     justPressed: {},
@@ -142,9 +145,36 @@ window.KP = window.KP || {};
       this.toast = { text: text, timer: 2.6 };
     },
 
+    clearTouch: function () {
+      this.touchAxis = { x: 0, y: 0 };
+      this.touchHeld = {};
+      this.touchPending = {};
+    },
+
+    setTouchAxis: function (x, y) {
+      this.touchAxis.x = x;
+      this.touchAxis.y = y;
+    },
+
+    setTouchButton: function (action, isDown) {
+      this.touchHeld[action] = !!isDown;
+      if (isDown) {
+        this.touchPending[action] = true;
+        this.mode = 'touch';
+        this.debug.mode = 'touch';
+      }
+    },
+
+    triggerTouchPulse: function (action) {
+      this.touchPending[action] = true;
+      this.mode = 'touch';
+      this.debug.mode = 'touch';
+    },
+
     clearAll: function () {
       this.keysDown = {};
       this.pendingPress = {};
+      this.clearTouch();
       this.moveX = 0;
       this.moveY = 0;
       for (var i = 0; i < ACTIONS.length; i++) {
@@ -192,8 +222,28 @@ window.KP = window.KP || {};
         }
       }
 
+      // Merge touch buttons & pending pulses
+      var tHeldKeys = Object.keys(this.touchHeld);
+      for (var th = 0; th < tHeldKeys.length; th++) {
+        if (this.touchHeld[tHeldKeys[th]]) cur[tHeldKeys[th]] = true;
+      }
+      var tPendKeys = Object.keys(this.touchPending);
+      for (var tp = 0; tp < tPendKeys.length; tp++) {
+        var ta = tPendKeys[tp];
+        if (this.touchPending[ta]) {
+          latched[ta] = true;
+          this.touchPending[ta] = false;
+        }
+      }
+
       var kx = (cur.right ? 1 : 0) - (cur.left ? 1 : 0);
       var ky = (cur.down ? 1 : 0) - (cur.up ? 1 : 0);
+      var tx = Math.abs(this.touchAxis.x) > DEADZONE ? this.touchAxis.x : 0;
+      var ty = Math.abs(this.touchAxis.y) > DEADZONE ? this.touchAxis.y : 0;
+      if (tx < -DEADZONE) cur.left = true;
+      if (tx > DEADZONE) cur.right = true;
+      if (ty < -DEADZONE) cur.up = true;
+      if (ty > DEADZONE) cur.down = true;
 
       // Gamepad polling (browser exposes pad after a button press)
       var pad = null;
@@ -277,8 +327,8 @@ window.KP = window.KP || {};
         this.debug.mode = this.mode;
       }
 
-      this.moveX = Math.abs(gx) > Math.abs(kx) ? gx : kx;
-      this.moveY = Math.abs(gy) > Math.abs(ky) ? gy : ky;
+      this.moveX = Math.abs(gx) > Math.max(Math.abs(kx), Math.abs(tx)) ? gx : (Math.abs(tx) > Math.abs(kx) ? tx : kx);
+      this.moveY = Math.abs(gy) > Math.max(Math.abs(ky), Math.abs(ty)) ? gy : (Math.abs(ty) > Math.abs(ky) ? ty : ky);
 
       for (var k = 0; k < ACTIONS.length; k++) {
         var name = ACTIONS[k];

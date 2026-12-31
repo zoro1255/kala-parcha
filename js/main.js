@@ -64,6 +64,7 @@ window.KP = window.KP || {};
         window.visualViewport.addEventListener('resize', function () { self.resize(); });
       }
       if (KP.domUI) KP.domUI.init(this);
+      if (KP.touch) KP.touch.init(this);
 
       // Auto-pause on tab blur / hidden across active & timed states; always wipe held inputs
       var onBlur = function () {
@@ -121,6 +122,12 @@ window.KP = window.KP || {};
       this.showPadDebug = false;
       this.prevMode = 'play';
       KP.input.clearAll();
+      if (KP.touch) {
+        KP.touch.tutStep = 0;
+        KP.touch.tutStartX = 0;
+        KP.touch.clearAll();
+        KP.touch.applySettings();
+      }
       KP.audio.setPaused(false);
       this.loadRoom('bazaar:tapri', 112, 268);
       this.mode = 'title';
@@ -906,6 +913,7 @@ window.KP = window.KP || {};
     update: function (dt) {
       this.time += dt;
       KP.input.update(dt, this.hitstop > 0);
+      if (KP.touch) KP.touch.update(dt);
       if (KP.input.pressed('mute')) {
         this.save.muted = KP.audio.toggleMute();
         KP.persistSave(this.save);

@@ -233,6 +233,7 @@ window.KP = window.KP || {};
         metEngineer: false,
         metAuntie: false,
         introSeen: false,
+        touchTutDone: false,
         yakshaBellRung: false,
         endingChoice: null,
         endingType: null,
@@ -247,6 +248,7 @@ window.KP = window.KP || {};
         damageTakenMult: 1.0  // 0.3 .. 1.0
       },
       muted: false,
+      touch: { size: 1.0, opacity: 0.55, swap: false, forceShow: false },
       npcMemory: {
         chaiDeathsSeen: 0,
         engineerDebt: 0,
