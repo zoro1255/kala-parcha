@@ -188,7 +188,8 @@ window.KP = window.KP || {};
     }
 
     if (roomKey === 'stepwell:baoli') {
-      var waterLevel = p.baoliSolved ? 296 : (264 - (p.baoliOrder ? p.baoliOrder.length * 4 : 0));
+      // Larger Y = lower water surface (drains 264 -> 274 -> 284 -> 296 as valves unlock!)
+      var waterLevel = p.baoliSolved ? 296 : (264 + (p.baoliOrder ? p.baoliOrder.length * 10 : 0));
       var solidsB = [
         { x: 0, y: 300, w: 960, h: 60 },
         { x: 175, y: 238, w: 110, h: 12 },

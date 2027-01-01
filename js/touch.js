@@ -13,6 +13,7 @@ window.KP = window.KP || {};
     btnJump: null,
     btnJab: null,
     btnParry: null,
+    btnDash: null,
     btnCtx: null,
     tutPill: null,
     game: null,
@@ -52,6 +53,7 @@ window.KP = window.KP || {};
       this.btnJump = document.getElementById('touch-jump');
       this.btnJab = document.getElementById('touch-jab');
       this.btnParry = document.getElementById('touch-parry');
+      this.btnDash = document.getElementById('touch-dash');
       this.btnCtx = document.getElementById('touch-ctx');
       this.tutPill = document.getElementById('touch-tutorial');
 
@@ -75,6 +77,7 @@ window.KP = window.KP || {};
       this._bindBtn(this.btnJump, 'jump');
       this._bindBtn(this.btnJab, 'attack');
       this._bindBtn(this.btnParry, 'parry');
+      this._bindBtn(this.btnDash, 'dash');
       this._bindCtx();
 
       // Gesture: tap top-left HP / Haldi flask area on canvas to drink Haldi (H)
@@ -206,7 +209,6 @@ window.KP = window.KP || {};
         self.btnCtx.classList.add('pressed');
         if (self.ctxKind === 'use') KP.input.triggerTouchPulse('interact');
         else if (self.ctxKind === 'detonate') KP.input.triggerTouchPulse('detonate');
-        else if (self.ctxKind === 'dash') KP.input.triggerTouchPulse('dash');
       });
       var up = function () {
         self.btnCtx.classList.remove('pressed');
@@ -219,7 +221,7 @@ window.KP = window.KP || {};
       this.stickId = null;
       this.btnPointers = {};
       if (this.stickBase) this.stickBase.classList.remove('active');
-      [this.btnJump, this.btnJab, this.btnParry, this.btnCtx].forEach(function (b) {
+      [this.btnJump, this.btnJab, this.btnParry, this.btnDash, this.btnCtx].forEach(function (b) {
         if (b) b.classList.remove('pressed');
       });
       KP.input.clearTouch();
@@ -249,25 +251,21 @@ window.KP = window.KP || {};
         return;
       }
 
-      // Single dynamic Context Pill (Use > Detonate when sealed > Dash!)
-      var hasSeal = false;
-      for (var i = 0; i < g.enemies.length; i++) {
-        if (!g.enemies[i].dead && g.enemies[i].thappa > 0) { hasSeal = true; break; }
-      }
-      if (g.boss && !g.boss.dead && g.boss.thappa > 0) hasSeal = true;
-
-      if (g.promptText) {
-        this.ctxKind = 'use';
-        this.btnCtx.textContent = 'USE';
-        this.btnCtx.className = 't-btn t-ctx ctx-use';
-      } else if (hasSeal) {
-        this.ctxKind = 'detonate';
-        this.btnCtx.textContent = 'STAMP';
-        this.btnCtx.className = 't-btn t-ctx ctx-stamp';
-      } else {
-        this.ctxKind = 'dash';
-        this.btnCtx.textContent = 'DASH';
-        this.btnCtx.className = 't-btn t-ctx ctx-dash';
+      // Keep DASH ALWAYS visible & dedicated. Context pill shows USE or STAMP ONLY when in range!
+      var canDet = !!(KP.combat && KP.combat.canDetonate && KP.combat.canDetonate(g));
+      if (this.btnCtx) {
+        if (g.promptText && g.promptText.indexOf('Bell cooling') < 0) {
+          this.ctxKind = 'use';
+          this.btnCtx.textContent = 'USE';
+          this.btnCtx.className = 't-btn t-ctx ctx-use';
+        } else if (canDet) {
+          this.ctxKind = 'detonate';
+          this.btnCtx.textContent = 'STAMP';
+          this.btnCtx.className = 't-btn t-ctx ctx-stamp';
+        } else {
+          this.ctxKind = '';
+          this.btnCtx.className = 't-btn t-ctx hidden';
+        }
       }
 
       // Short teach-by-doing first-time tutorial
@@ -275,7 +273,7 @@ window.KP = window.KP || {};
         this.tutPill.classList.remove('hidden');
         if (this.tutStep === 0) {
           this.tutPill.textContent = 'Slide left thumb to move';
-          if (Math.abs(g.player.x - (this.tutStartX || 112)) > 28) {
+          if (Math.abs(g.player.x - (this.tutStartX || g.player.x)) > 28) {
             this.tutStep = 1;
           }
         } else if (this.tutStep === 1) {
@@ -305,23 +303,25 @@ window.KP = window.KP || {};
 
       var sz = document.createElement('div');
       sz.className = 'kp-slider-row';
-      sz.innerHTML = '<label for="sl-tsize"><span>Touch Button Size</span><span>' + Math.round(c.size * 100) + '%</span></label><input id="sl-tsize" type="range" min="0.8" max="1.4" step="0.1" value="' + c.size + '">';
+      sz.innerHTML = '<label for="sl-tsize"><span>Touch Button Size</span><span id="lbl-tsize">' + Math.round(c.size * 100) + '%</span></label><input id="sl-tsize" type="range" min="0.8" max="1.4" step="0.1" value="' + c.size + '">';
       sz.querySelector('input').addEventListener('input', function (e) {
         c.size = parseFloat(e.target.value);
+        var lbl = document.getElementById('lbl-tsize');
+        if (lbl) lbl.textContent = Math.round(c.size * 100) + '%';
         self.applySettings();
         KP.persistSave(game.save);
-        KP.domUI.lastKey = '';
       });
       card.appendChild(sz);
 
       var op = document.createElement('div');
       op.className = 'kp-slider-row';
-      op.innerHTML = '<label for="sl-top"><span>Touch Opacity</span><span>' + Math.round(c.opacity * 100) + '%</span></label><input id="sl-top" type="range" min="0.25" max="0.9" step="0.05" value="' + c.opacity + '">';
+      op.innerHTML = '<label for="sl-top"><span>Touch Opacity</span><span id="lbl-top">' + Math.round(c.opacity * 100) + '%</span></label><input id="sl-top" type="range" min="0.25" max="0.9" step="0.05" value="' + c.opacity + '">';
       op.querySelector('input').addEventListener('input', function (e) {
         c.opacity = parseFloat(e.target.value);
+        var lbl = document.getElementById('lbl-top');
+        if (lbl) lbl.textContent = Math.round(c.opacity * 100) + '%';
         self.applySettings();
         KP.persistSave(game.save);
-        KP.domUI.lastKey = '';
       });
       card.appendChild(op);
 

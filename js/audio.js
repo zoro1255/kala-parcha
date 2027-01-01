@@ -40,9 +40,18 @@ window.KP = window.KP || {};
     _ensureRunning: function () {
       if (!this.ctx) return false;
       if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
+        var self = this;
         try {
           var p = this.ctx.resume();
-          if (p && p.catch) p.catch(function () {});
+          if (p && p.then) {
+            p.then(function () {
+              if (self.ctx && self.ctx.state === 'running' && !self.paused) {
+                self.unlocked = true;
+                self._updateDroneLevel();
+                if (self.droneOscs.length === 0) self.startDrone(self.area, self.age);
+              }
+            }).catch(function () {});
+          }
         } catch (e) {}
         return false;
       }
@@ -50,6 +59,7 @@ window.KP = window.KP || {};
     },
 
     unlock: function () {
+      var self = this;
       if (this.ctx) {
         this._ensureRunning();
         if (this.ctx.state === 'running') {
@@ -81,7 +91,18 @@ window.KP = window.KP || {};
 
         this._buildNoiseBuffer();
         if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
-          try { this.ctx.resume(); } catch (e) {}
+          try {
+            var rp = this.ctx.resume();
+            if (rp && rp.then) {
+              rp.then(function () {
+                if (self.ctx && self.ctx.state === 'running' && !self.paused) {
+                  self.unlocked = true;
+                  self._updateDroneLevel();
+                  if (self.droneOscs.length === 0) self.startDrone(self.area, self.age);
+                }
+              }).catch(function () {});
+            }
+          } catch (e) {}
         }
         this.unlocked = this.ctx.state === 'running';
         this.startDrone(this.area, this.age);
@@ -190,12 +211,23 @@ window.KP = window.KP || {};
       return true;
     },
 
-    _trackVoice: function (node) {
+    _trackVoice: function (node, extras) {
       var self = this;
       this.activeVoices++;
-      node.onended = function () {
+      var done = false;
+      var release = function () {
+        if (done) return;
+        done = true;
         self.activeVoices = Math.max(0, self.activeVoices - 1);
+        try { node.disconnect(); } catch (e) {}
+        if (extras) {
+          for (var i = 0; i < extras.length; i++) {
+            try { extras[i].disconnect(); } catch (e) {}
+          }
+        }
       };
+      node.onended = release;
+      return release;
     },
 
     update: function (dt, area, age, inCombat) {
@@ -250,9 +282,11 @@ window.KP = window.KP || {};
       }
       osc.connect(g);
       g.connect(this.master);
-      this._trackVoice(osc);
-      osc.start(t);
-      osc.stop(t + 0.18);
+      var rel = this._trackVoice(osc, [g]);
+      try {
+        osc.start(t);
+        osc.stop(t + 0.18);
+      } catch (e) { rel(); }
     },
 
     _noise: function (dur, vol, cutoff, freqEnd) {
@@ -273,9 +307,11 @@ window.KP = window.KP || {};
       src.connect(f);
       f.connect(g);
       g.connect(this.master);
-      this._trackVoice(src);
+      var rel = this._trackVoice(src, [f, g]);
       var offset = Math.random() * Math.max(0.01, this.noiseBuf.duration - dur);
-      src.start(t, offset, dur);
+      try {
+        src.start(t, offset, dur);
+      } catch (e) { rel(); }
     },
 
     _tone: function (freq, freqEnd, dur, type, vol, delay) {
@@ -291,9 +327,11 @@ window.KP = window.KP || {};
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       osc.connect(g);
       g.connect(this.master);
-      this._trackVoice(osc);
-      osc.start(t);
-      osc.stop(t + dur + 0.02);
+      var rel = this._trackVoice(osc, [g]);
+      try {
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      } catch (e) { rel(); }
     },
 
     playJump: function () {
@@ -340,11 +378,13 @@ window.KP = window.KP || {};
       modGain.connect(carrier.frequency);
       carrier.connect(g);
       g.connect(this.master);
-      this._trackVoice(carrier);
-      carrier.start(t);
-      mod.start(t);
-      carrier.stop(t + 0.48);
-      mod.stop(t + 0.48);
+      var rel = this._trackVoice(carrier, [mod, modGain, g]);
+      try {
+        carrier.start(t);
+        mod.start(t);
+        carrier.stop(t + 0.48);
+        mod.stop(t + 0.48);
+      } catch (e) { rel(); }
       if (perfect) {
         this._tone(2640, 2580, 0.34, 'sine', 0.14, 0.01);
       }

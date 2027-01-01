@@ -41,6 +41,9 @@ window.KP = window.KP || {};
     montage: null,
     rangoli: null,
     ending: null,
+    endingGuard: 0,
+    endingResetArmed: false,
+    _rotatePaused: false,
 
     boot: function () {
       var self = this;
@@ -71,7 +74,7 @@ window.KP = window.KP || {};
       var onBlur = function () {
         KP.input.clearAll();
         KP.audio.setPaused(true);
-        if (self.mode === 'play' || self.mode === 'rangoli' || self.mode === 'montage' || self.mode === 'cutscene') {
+        if (self.mode === 'play' || self.mode === 'rangoli' || self.mode === 'montage' || self.mode === 'cutscene' || self.mode === 'dialogue') {
           self.prevMode = self.mode;
           self.mode = 'pause';
           self.blurPaused = true;
@@ -79,7 +82,7 @@ window.KP = window.KP || {};
         }
       };
       var onFocus = function () {
-        if (self.mode !== 'pause') KP.audio.setPaused(false);
+        if (self.mode !== 'pause' && !self._rotatePaused) KP.audio.setPaused(false);
       };
       window.addEventListener('blur', onBlur);
       window.addEventListener('focus', onFocus);
@@ -108,6 +111,9 @@ window.KP = window.KP || {};
       this.montage = null;
       this.rangoli = null;
       this.ending = null;
+      this.endingGuard = 0;
+      this.endingResetArmed = false;
+      this._rotatePaused = false;
       this.hitstop = 0;
       this.shake = 0;
       this.shakeX = 0;
@@ -193,6 +199,7 @@ window.KP = window.KP || {};
       this.loadRoom(cRoom, this.save.checkpointX, this.save.checkpointY);
       if (firstTime && !this.save.flags.introSeen && KP.cutscene) {
         this.save.flags.introSeen = true;
+        KP.persistSave(this.save);
         this.mode = 'cutscene';
         KP.cutscene.start(function () {
           self.mode = 'play';
@@ -204,7 +211,8 @@ window.KP = window.KP || {};
     },
 
     openPause: function (fromBlur) {
-      this.prevMode = (this.mode === 'rangoli' || this.mode === 'montage' || this.mode === 'dialogue') ? this.mode : 'play';
+      if (this.mode === 'pause') return;
+      this.prevMode = (this.mode === 'rangoli' || this.mode === 'montage' || this.mode === 'dialogue' || this.mode === 'cutscene') ? this.mode : 'play';
       this.mode = 'pause';
       this.blurPaused = !!fromBlur;
       this.menuIdx = 0;
@@ -217,7 +225,8 @@ window.KP = window.KP || {};
       this.mode = (this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'dialogue' || this.prevMode === 'cutscene') ? this.prevMode : 'play';
       this.blurPaused = false;
       this.resetArmed = false;
-      KP.audio.setPaused(false);
+      KP.input.clearBuffers();
+      if (!this._rotatePaused) KP.audio.setPaused(false);
     },
 
     advanceDialogueTap: function () {
@@ -250,7 +259,7 @@ window.KP = window.KP || {};
           this.menuIdx = 0;
           this.shopTab = 0;
         } else {
-          this.mode = this.prevMode || 'play';
+          this.mode = 'play';
         }
         KP.input.clearBuffers();
       }
@@ -328,8 +337,15 @@ window.KP = window.KP || {};
             this.addKarma(120);
             KP.audio.playUpgrade();
             this.showBanner('RANGOLI SOLVED! KALAVA THREAD APPEARED!');
-            this.loadRoom('bazaar:gully', this.player.x, this.player.y);
+            // Reveal pickup in-place so defeated enemies do NOT respawn!
+            if (this.save.foundTotkas.indexOf('kalava') < 0) {
+              this.room.pickups = this.room.pickups || [];
+              if (!this.room.pickups.some(function (x) { return x.id === 'totka_kalava'; })) {
+                this.room.pickups.push({ id: 'totka_kalava', kind: 'totka', totkaId: 'kalava', x: 442, y: 180, label: 'KALAVA THREAD' });
+              }
+            }
             this.mode = 'play';
+            KP.input.clearBuffers();
             KP.persistSave(this.save);
           } else {
             rg.round++;
@@ -399,8 +415,13 @@ window.KP = window.KP || {};
       if (this.room.bossRoom && !this.save.bossesDefeated[this.room.bossRoom]) {
         this.boss = KP.combat.spawnBoss(this.room.bossRoom, this.save.age);
         this.startDialogue(KP.getBossIntro(this.room.bossRoom, this.save));
+      } else if (this.room.bossRoom === 'kaga' && (this.save.flags.pendingEnding || (this.save.bossesDefeated.kaga && !this.save.flags.endingType))) {
+        // Recover final ending choice if player reloaded during Kaga's closing dialogue (supports old saves too!)
+        this.save.flags.pendingEnding = true;
+        this.startDialogue(KP.getEndingChoiceDialogue(this.save));
       }
 
+      KP.input.clearBuffers();
       this.camX = KP.clamp(this.player.x - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
       this.prevCamX = this.camX;
       this.showBanner(this.room.name);
@@ -427,7 +448,7 @@ window.KP = window.KP || {};
         choiceIdx: 0,
         openShop: !!dlg.openShop
       };
-      this.prevMode = this.mode === 'dialogue' ? 'play' : this.mode;
+      this.prevMode = 'play';
       this.mode = 'dialogue';
       KP.input.clearBuffers();
       if (dlg.chime) KP.audio.playStationChime();
@@ -435,14 +456,14 @@ window.KP = window.KP || {};
 
     ringBell: function () {
       if (this.bellTimer > 0) return;
-      this.bellTimer = 0.9;
+      this.bellTimer = 7.5; // real cooldown so Yaksha cannot be stun-locked forever
       KP.audio.playBell(523);
       KP.combat.addPop(this, this.room.bell.x, this.room.bell.y - 12, 'DONG!', '#ffe082', 1.3);
       this.shake = 6;
       if (this.boss && this.boss.bossId === 'yaksha' && !this.boss.dead) {
         this.boss.state = 'stagger';
-        this.boss.stateTimer = 2.6;
-        KP.combat.applyThappa(this, this.boss, 2);
+        this.boss.stateTimer = 2.4;
+        KP.combat.applyThappa(this, this.boss, 1);
         KP.combat.addPop(this, this.boss.x + this.boss.w / 2, this.boss.y - 18, 'AUDIT INTERRUPTED!', '#75fff2', 1.15);
       }
     },
@@ -526,13 +547,14 @@ window.KP = window.KP || {};
       this.addKarma(bossId === 'kaga' ? 400 : 220);
       if (bossId === 'yaksha') {
         this.save.doubleJump = true;
-        this.player.jumpsLeft = 2;
+        this.player.jumpsLeft = 1; // 1 extra air jump beyond ground/coyote jump
         this.showBanner('UNLOCKED: VAYU CHHALANG (DOUBLE JUMP)!');
         KP.audio.playUpgrade();
       } else if (bossId === 'chappali') {
         this.showBanner('CHAPPALI STAMPED! ROOF GATE UNLOCKED!');
         KP.audio.playUpgrade();
       } else if (bossId === 'kaga') {
+        this.save.flags.pendingEnding = true;
         KP.persistSave(this.save);
         this.startDialogue(KP.getEndingChoiceDialogue(this.save));
         return;
@@ -581,8 +603,12 @@ window.KP = window.KP || {};
         };
       }
       this.ending = e;
+      this.endingGuard = 1.5;
+      this.endingResetArmed = false;
+      this.save.flags.pendingEnding = false;
       this.save.flags.endingType = e.tag;
       this.mode = 'ending';
+      KP.input.clearBuffers();
       KP.persistSave(this.save);
     },
 
@@ -591,15 +617,17 @@ window.KP = window.KP || {};
       var px = p.x + p.w / 2;
       var py = p.y + p.h / 2;
       var rm = this.room;
+      var tag = KP.input.promptTag();
+      var bellTag = KP.input.bellTag();
 
       if (rm.tapri && Math.abs(px - rm.tapri.x) < 48 && Math.abs(py - 270) < 60) {
-        return { kind: 'tapri', text: '[E] Chai Tapri (Rest / Tatkal +10y)' };
+        return { kind: 'tapri', text: tag + ' Chai Tapri (Rest / Tatkal +10y)' };
       }
       if (rm.npcs) {
         for (var n = 0; n < rm.npcs.length; n++) {
           var npc = rm.npcs[n];
           if (KP.dist(px, py, npc.x, npc.y - 16) < 42) {
-            return { kind: 'npc', obj: npc, text: '[E] Talk: ' + npc.name };
+            return { kind: 'npc', obj: npc, text: tag + ' Talk: ' + npc.name };
           }
         }
       }
@@ -607,26 +635,26 @@ window.KP = window.KP || {};
         for (var k = 0; k < rm.pickups.length; k++) {
           var pk = rm.pickups[k];
           if (KP.dist(px, py, pk.x, pk.y) < 38) {
-            return { kind: 'pickup', obj: pk, text: '[E] Take ' + pk.label };
+            return { kind: 'pickup', obj: pk, text: tag + ' Take ' + pk.label };
           }
         }
       }
       if (rm.bell && KP.dist(px, py, rm.bell.x, rm.bell.y) < 64) {
-        return { kind: 'bell', text: '[E/J] Ring Gate Bell!' };
+        return { kind: 'bell', text: this.bellTimer > 0 ? ('Bell cooling ' + Math.ceil(this.bellTimer) + 's') : (bellTag + ' Ring Gate Bell!') };
       }
       if (rm.puzzle && rm.puzzle.kind === 'rangoli' && !this.save.puzzles.rangoliSolved &&
           KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 10) < 46) {
-        return { kind: 'rangoli', text: '[E] Solve Rangoli Lock' };
+        return { kind: 'rangoli', text: tag + ' Solve Rangoli Lock' };
       }
       if (rm.puzzle && rm.puzzle.kind === 'sarkari_lever' && !this.save.puzzles.sarkariLeverUsed && this.save.age < 30 &&
           KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
-        return { kind: 'lever', text: '[E] Pull Audit Time-Skip Lever (+30 yrs)' };
+        return { kind: 'lever', text: tag + ' Pull Audit Time-Skip Lever (+30 yrs)' };
       }
       if (rm.baoliValves && !this.save.puzzles.baoliSolved) {
         for (var v = 0; v < rm.baoliValves.length; v++) {
           var bv = rm.baoliValves[v];
           if (KP.dist(px, py, bv.x, bv.y - 14) < 38) {
-            return { kind: 'valve', obj: bv, text: '[E] Valve ' + bv.label + ' (' + bv.id + ')' };
+            return { kind: 'valve', obj: bv, text: tag + ' Valve ' + bv.label + ' (' + bv.id + ')' };
           }
         }
       }
@@ -634,14 +662,14 @@ window.KP = window.KP || {};
         for (var m = 0; m < rm.diyaMirrors.length; m++) {
           var dm = rm.diyaMirrors[m];
           if (KP.dist(px, py, dm.x, dm.y - 18) < 40) {
-            return { kind: 'mirror', obj: dm, text: '[E] Rotate Brass Mirror #' + (dm.idx + 1) };
+            return { kind: 'mirror', obj: dm, text: tag + ' Rotate Brass Mirror #' + (dm.idx + 1) };
           }
         }
       }
       for (var d = 0; d < rm.doors.length; d++) {
         var dr = rm.doors[d];
         if (KP.dist(px, py, dr.x + dr.w / 2, dr.y + dr.h / 2) < 48) {
-          return { kind: 'door', obj: dr, text: '[E] ' + dr.label };
+          return { kind: 'door', obj: dr, text: tag + ' ' + dr.label };
         }
       }
       return null;
@@ -697,16 +725,25 @@ window.KP = window.KP || {};
         var expected = [2, 1, 3]; // HIGH -> MID -> LOW
         if (bv.id === expected[order.length]) {
           order.push(bv.id);
+          // Drain water visibly in-place without respawning defeated enemies!
+          this.room.waterY = save.age >= 70 ? 298 : (264 + order.length * 10);
           KP.combat.addPop(this, bv.x, bv.y - 30, 'CLICK! ' + order.length + '/3', '#75fff2', 1.0);
           if (order.length === 3) {
             save.puzzles.baoliSolved = true;
+            this.room.waterY = save.age >= 70 ? 298 : 296;
             this.addKarma(90);
             KP.audio.playUpgrade();
             this.showBanner('BAOLI DRAINED! NIMBU-MIRCHI REVEALED!');
-            this.loadRoom('stepwell:baoli', this.player.x, this.player.y);
+            if (save.foundTotkas.indexOf('nimbu_mirchi') < 0) {
+              this.room.pickups = this.room.pickups || [];
+              if (!this.room.pickups.some(function (x) { return x.id === 'totka_nimbu'; })) {
+                this.room.pickups.push({ id: 'totka_nimbu', kind: 'totka', totkaId: 'nimbu_mirchi', x: 370, y: 274, label: 'NIMBU-MIRCHI' });
+              }
+            }
           }
         } else {
           save.puzzles.baoliOrder = [];
+          this.room.waterY = save.age >= 70 ? 298 : 264;
           KP.audio.playPuzzleTick(false);
           KP.combat.addPop(this, bv.x, bv.y - 30, 'RESET (TRY HIGH→MID→LOW)', '#ff6b6b', 0.85);
         }
@@ -721,7 +758,13 @@ window.KP = window.KP || {};
           this.addKarma(90);
           KP.audio.playBell(784);
           this.showBanner('4 DIYA LAMPS LIT! VAULT OPEN!');
-          this.loadRoom('stepwell:baoli', this.player.x, this.player.y);
+          // Unlock door in-place without respawning enemies
+          for (var di = 0; di < this.room.doors.length; di++) {
+            if (this.room.doors[di].to === 'stepwell:chappali') {
+              this.room.doors[di].locked = false;
+              this.room.doors[di].label = 'VAULT →';
+            }
+          }
         }
         KP.persistSave(save);
       } else if (hit.kind === 'door') {
@@ -850,17 +893,18 @@ window.KP = window.KP || {};
 
     updateTapriMenu: function () {
       var inp = KP.input;
-      if (inp.pressed('pause')) { this.mode = 'play'; return; }
+      if (inp.pressed('pause')) { this.mode = 'play'; KP.input.clearBuffers(); return; }
       if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + 2) % 3; KP.audio.playMenuMove(); }
       if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % 3; KP.audio.playMenuMove(); }
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
         this.executeTapriOption(this.menuIdx);
+        KP.input.clearBuffers();
       }
     },
 
     updateShop: function () {
       var inp = KP.input;
-      if (inp.pressed('pause') || inp.pressed('parry')) { this.mode = 'play'; return; }
+      if (inp.pressed('pause') || inp.pressed('parry')) { this.mode = 'play'; KP.input.clearBuffers(); return; }
       if (inp.pressed('left') || inp.pressed('right')) {
         this.shopTab = 1 - this.shopTab;
         this.menuIdx = 0;
@@ -879,28 +923,23 @@ window.KP = window.KP || {};
       var save = this.save;
       var items = 7;
       if (inp.pressed('pause')) {
-        this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'cutscene' ? this.prevMode : 'play';
-        this.blurPaused = false;
-        this.resetArmed = false;
-        KP.audio.setPaused(false);
+        this.resumeFromPause();
         return;
       }
       if (inp.pressed('up')) { this.menuIdx = (this.menuIdx + items - 1) % items; this.resetArmed = false; KP.audio.playMenuMove(); }
       if (inp.pressed('down')) { this.menuIdx = (this.menuIdx + 1) % items; this.resetArmed = false; KP.audio.playMenuMove(); }
 
       if (this.menuIdx === 1) {
-        if (inp.pressed('right')) { save.assists.parryWindowMult = Math.min(2.0, +(save.assists.parryWindowMult + 0.2).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
-        if (inp.pressed('left')) { save.assists.parryWindowMult = Math.max(1.0, +(save.assists.parryWindowMult - 0.2).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
+        if (inp.pressed('right')) { save.assists.parryWindowMult = Math.min(2.0, +(save.assists.parryWindowMult + 0.2).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); if (KP.domUI) KP.domUI.syncPauseSliders(); }
+        if (inp.pressed('left')) { save.assists.parryWindowMult = Math.max(1.0, +(save.assists.parryWindowMult - 0.2).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); if (KP.domUI) KP.domUI.syncPauseSliders(); }
       } else if (this.menuIdx === 2) {
-        if (inp.pressed('right')) { save.assists.damageTakenMult = Math.min(1.0, +(save.assists.damageTakenMult + 0.1).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
-        if (inp.pressed('left')) { save.assists.damageTakenMult = Math.max(0.3, +(save.assists.damageTakenMult - 0.1).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); }
+        if (inp.pressed('right')) { save.assists.damageTakenMult = Math.min(1.0, +(save.assists.damageTakenMult + 0.1).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); if (KP.domUI) KP.domUI.syncPauseSliders(); }
+        if (inp.pressed('left')) { save.assists.damageTakenMult = Math.max(0.3, +(save.assists.damageTakenMult - 0.1).toFixed(1)); KP.audio.playMenuMove(); KP.persistSave(save); if (KP.domUI) KP.domUI.syncPauseSliders(); }
       }
 
       if (inp.pressed('interact') || inp.pressed('confirm') || inp.pressed('jump')) {
         if (this.menuIdx === 0) {
-          this.mode = this.prevMode === 'rangoli' || this.prevMode === 'montage' || this.prevMode === 'cutscene' ? this.prevMode : 'play';
-          this.blurPaused = false;
-          KP.audio.setPaused(false);
+          this.resumeFromPause();
         } else if (this.menuIdx === 3) {
           this.showPadDebug = !this.showPadDebug;
           KP.audio.playMenuMove();
@@ -915,13 +954,29 @@ window.KP = window.KP || {};
             this.hardResetState();
           }
         } else if (this.menuIdx === 6) {
+          this.dialogue = null;
+          this.blurPaused = false;
           this.mode = 'title';
+          KP.input.clearBuffers();
           KP.audio.setPaused(false);
         }
       }
     },
 
     update: function (dt) {
+      // Pause ALL simulation while the portrait rotate prompt is covering the screen!
+      if (KP.domUI && KP.domUI.isRotateBlocking && KP.domUI.isRotateBlocking()) {
+        if (!this._rotatePaused) {
+          this._rotatePaused = true;
+          KP.input.clearAll();
+          KP.audio.setPaused(true);
+        }
+        return;
+      } else if (this._rotatePaused) {
+        this._rotatePaused = false;
+        if (this.mode !== 'pause') KP.audio.setPaused(false);
+      }
+
       this.time += dt;
       KP.input.update(dt, this.hitstop > 0);
       if (KP.touch) KP.touch.update(dt);
@@ -959,8 +1014,16 @@ window.KP = window.KP || {};
       if (this.mode === 'rangoli') { this.updateRangoli(dt); return; }
       if (this.mode === 'pause') { this.updatePause(); return; }
       if (this.mode === 'ending') {
-        if (KP.input.pressed('confirm') || KP.input.pressed('jump')) {
-          this.hardResetState();
+        if (this.endingGuard > 0) {
+          this.endingGuard = Math.max(0, this.endingGuard - dt);
+        } else if (KP.input.pressed('confirm')) {
+          // Requires explicit confirm (NOT bare Space/jump) + double-confirm to wipe save!
+          if (!this.endingResetArmed) {
+            this.endingResetArmed = true;
+            KP.audio.playPuzzleTick(false);
+          } else {
+            this.hardResetState();
+          }
         }
         return;
       }

@@ -9,6 +9,9 @@ window.KP = window.KP || {};
   var JUMP_VEL = -388; // exact 60Hz Euler apex ~75px so all 66px platforms are cleanly reachable without magnet snap
   var DASH_SPEED = 365;
   var MAX_PARTICLES = 160;
+  var MAX_POPUPS = 40;
+  var MAX_STAMPS = 16;
+  var MAX_PROJECTILES = 48;
   var TERMITE_AGE = 4.0; // seconds before a Thappa seal dries into a Black Termite (Deemak) seal!
 
   var Combat = {
@@ -21,7 +24,7 @@ window.KP = window.KP || {};
         onGround: false,
         coyote: 0,
         dropTimer: 0,
-        jumpsLeft: save.doubleJump ? 2 : 1,
+        jumpsLeft: save.doubleJump ? 1 : 0, // extra air jumps only (ground/coyote jump is separate)
         hp: KP.calcMaxHp(save),
         maxHp: KP.calcMaxHp(save),
         haldi: KP.calcMaxHaldi(save),
@@ -163,6 +166,7 @@ window.KP = window.KP || {};
         }
         if (!hit) break;
       }
+      if (game.popups.length >= MAX_POPUPS) game.popups.shift();
       game.popups.push({
         x: x, y: py, vy: -38,
         text: text,
@@ -173,6 +177,7 @@ window.KP = window.KP || {};
     },
 
     addStampFx: function (game, x, y, text) {
+      if (game.stamps.length >= MAX_STAMPS) game.stamps.shift();
       game.stamps.push({ x: x, y: y, text: text || 'CANCELLED', life: 0.65, maxLife: 0.65 });
     },
 
@@ -201,9 +206,10 @@ window.KP = window.KP || {};
       }
     },
 
-    detonateAll: function (game) {
+    getDetonateTargets: function (game) {
       var p = game.player;
       var targets = [];
+      if (!p) return targets;
       for (var i = 0; i < game.enemies.length; i++) {
         var e = game.enemies[i];
         if (!e.dead && e.thappa > 0 && KP.dist(p.x + p.w / 2, p.y, e.x + e.w / 2, e.y) < 190) {
@@ -214,6 +220,16 @@ window.KP = window.KP || {};
           KP.dist(p.x + p.w / 2, p.y, game.boss.x + game.boss.w / 2, game.boss.y) < 250) {
         targets.push({ obj: game.boss, isBoss: true });
       }
+      return targets;
+    },
+
+    canDetonate: function (game) {
+      return this.getDetonateTargets(game).length > 0;
+    },
+
+    detonateAll: function (game) {
+      var p = game.player;
+      var targets = this.getDetonateTargets(game);
       if (targets.length === 0) {
         // BACKDATED INK mechanic: whiffing CANCELLED stamps +1 year onto your overdue file!
         game.adjustAge(1, 'BACKDATED +1 YR');
@@ -342,6 +358,8 @@ window.KP = window.KP || {};
       this.addPop(game, tx, ty - 14, isBoss ? 'STAMPED!' : 'DHISHUM!', '#ffe082', isBoss ? 1.4 : 1.0);
 
       if (isBoss) {
+        // Clear leftover enemy/boss projectiles so they cannot kill the player after victory
+        game.projectiles = [];
         if (game.player && game.player.hp <= 0) return;
         game.onBossDefeated(t.bossId);
       } else {
@@ -384,9 +402,11 @@ window.KP = window.KP || {};
       }
 
       // Allow instant Parry/Dash cancels out of normal attacks!
+      // Only consume input buffer once the action can actually run.
       var canAction = p.state === 'idle' || p.state === 'attack';
 
-      if (inp.consumeBuffer('dash') && p.dashCd <= 0 && p.state !== 'hurt') {
+      if (inp.hasBuffer('dash') && p.dashCd <= 0 && p.state !== 'hurt') {
+        inp.consumeBuffer('dash');
         p.state = 'dash';
         p.stateTimer = 0.19;
         p.dashCd = KP.calcDashCooldown(save);
@@ -397,18 +417,21 @@ window.KP = window.KP || {};
         p.vy = 0;
         save.flags.lastHabits.dashes++;
         KP.audio.playDash();
-      } else if (inp.consumeBuffer('parry') && p.parryCd <= 0 && canAction) {
+      } else if (inp.hasBuffer('parry') && p.parryCd <= 0 && canAction) {
+        inp.consumeBuffer('parry');
         p.state = 'parry';
         var pw = KP.calcParryWindow(save);
         p.parryActive = pw;
         p.stateTimer = Math.max(0.22, pw);
         p.parryCd = 0.26;
         p.vx *= 0.25;
-      } else if (inp.consumeBuffer('detonate') && canAction) {
+      } else if (inp.hasBuffer('detonate') && canAction) {
+        inp.consumeBuffer('detonate');
         p.state = 'detonate';
         p.stateTimer = 0.2;
         this.detonateAll(game);
-      } else if (inp.consumeBuffer('heal') && p.state === 'idle' && p.haldi > 0 && p.hp < p.maxHp) {
+      } else if (inp.hasBuffer('heal') && p.state === 'idle' && p.haldi > 0 && p.hp < p.maxHp) {
+        inp.consumeBuffer('heal');
         p.haldi--;
         p.state = 'heal';
         p.stateTimer = 0.34;
@@ -417,7 +440,8 @@ window.KP = window.KP || {};
         p.vx = 0;
         KP.audio.playHeal();
         this.addPop(game, p.x + p.w / 2, p.y - 16, '+' + healAmt + ' HALDI', '#ffe066', 1.0);
-      } else if (inp.consumeBuffer('attack') && p.state === 'idle') {
+      } else if (inp.hasBuffer('attack') && p.state === 'idle') {
+        inp.consumeBuffer('attack');
         p.state = 'attack';
         p.comboStep = p.comboWindow > 0 ? (p.comboStep + 1) % 3 : 0;
         p.comboWindow = 0.56;
@@ -447,19 +471,21 @@ window.KP = window.KP || {};
         }
       }
 
-      if (p.state !== 'dash' && inp.held.down && p.onGround && p.y + p.h < 292 && inp.pressed('jump')) {
+      if (p.state !== 'dash' && inp.held.down && p.onGround && p.y + p.h < 292 && inp.hasBuffer('jump')) {
+        inp.consumeBuffer('jump');
         p.dropTimer = 0.22;
         p.onGround = false;
         p.vy = 60;
-        inp.consumeBuffer('jump');
-      } else if (p.state !== 'dash' && inp.consumeBuffer('jump')) {
+      } else if (p.state !== 'dash' && inp.hasBuffer('jump')) {
         if (p.coyote > 0 || p.onGround) {
+          inp.consumeBuffer('jump');
           p.vy = JUMP_VEL;
           p.onGround = false;
           p.coyote = 0;
           p.jumpsLeft = save.doubleJump ? 1 : 0;
           KP.audio.playJump();
         } else if (p.jumpsLeft > 0) {
+          inp.consumeBuffer('jump');
           p.vy = JUMP_VEL * 0.92;
           p.jumpsLeft--;
           KP.audio.playJump();
@@ -494,7 +520,7 @@ window.KP = window.KP || {};
             p.y = so.y - p.h;
             p.vy = 0;
             p.onGround = true;
-            p.jumpsLeft = save.doubleJump ? 2 : 1;
+            p.jumpsLeft = save.doubleJump ? 1 : 0;
           }
         }
       }
@@ -851,6 +877,9 @@ window.KP = window.KP || {};
     },
 
     updateProjectiles: function (game, dt, room) {
+      if (game.projectiles.length > MAX_PROJECTILES) {
+        game.projectiles.splice(0, game.projectiles.length - MAX_PROJECTILES);
+      }
       var p = game.player;
       for (var i = game.projectiles.length - 1; i >= 0; i--) {
         var pr = game.projectiles[i];

@@ -35,7 +35,7 @@ window.KP = window.KP || {};
           KP.audio.unlock();
           if (game.mode === 'pause') {
             game.resumeFromPause();
-          } else if (game.mode === 'play' || game.mode === 'rangoli' || game.mode === 'dialogue') {
+          } else if (game.mode === 'play' || game.mode === 'rangoli' || game.mode === 'dialogue' || game.mode === 'cutscene' || game.mode === 'montage') {
             game.openPause(false);
           }
         });
@@ -89,12 +89,33 @@ window.KP = window.KP || {};
       };
     },
 
+    isRotateBlocking: function () {
+      return !!(this.rotateOverlay && !this.rotateOverlay.classList.contains('hidden'));
+    },
+
     checkOrientation: function () {
       if (!this.rotateOverlay) return;
       var vw = window.innerWidth;
       var vh = window.innerHeight;
       var narrowPortrait = vw < vh && vw <= 640 && !this.rotateDismissed;
       this.rotateOverlay.classList.toggle('hidden', !narrowPortrait);
+      if (!narrowPortrait && this.game && this.game._rotatePaused) {
+        this.game._rotatePaused = false;
+        if (this.game.mode !== 'pause') KP.audio.setPaused(false);
+      }
+    },
+
+    syncPauseSliders: function () {
+      if (!this.game || !this.game.save) return;
+      var g = this.game;
+      var sp = document.getElementById('sl-parry');
+      var lp = document.getElementById('lbl-parry');
+      if (sp) sp.value = g.save.assists.parryWindowMult;
+      if (lp) lp.textContent = g.save.assists.parryWindowMult.toFixed(1) + 'x';
+      var sd = document.getElementById('sl-dmg');
+      var ld = document.getElementById('lbl-dmg');
+      if (sd) sd.value = g.save.assists.damageTakenMult;
+      if (ld) ld.textContent = Math.round(g.save.assists.damageTakenMult * 100) + '%';
     },
 
     syncButtons: function () {
@@ -138,15 +159,17 @@ window.KP = window.KP || {};
 
       var dlgLine = (g.mode === 'dialogue' && g.dialogue) ? g.dialogue.lines[g.dialogue.index] : null;
       var dlgDone = dlgLine ? (g.dialogue.shown >= dlgLine.text.length) : false;
+      // Exclude slider floats from rebuild key so dragging <input type="range"> never destroys it mid-drag!
+      var touchCfg = g.save.touch || {};
       var key = [
         g.mode, g.save.started, g.save.karma, g.save.age,
         g.menuIdx, g.shopTab, g.resetArmed, g.showPadDebug,
         KP.audio.muted, g.blurPaused,
-        g.save.assists.parryWindowMult, g.save.assists.damageTakenMult,
+        g.endingGuard > 0 ? 1 : 0, g.endingResetArmed ? 1 : 0,
         g.save.equippedTotkas.join(','), g.save.foundTotkas.join(','),
         JSON.stringify(g.save.upgrades),
         g.dialogue ? (g.dialogue.index + ':' + (dlgDone ? 1 : 0) + ':' + g.dialogue.choiceIdx) : '',
-        g.touchControls ? JSON.stringify(g.save.touch || {}) : '',
+        touchCfg.swap ? 1 : 0, touchCfg.forceShow ? 1 : 0,
         g.showPadDebug ? (KP.input.debug.lastAction + ':' + (KP.input.debug.connected ? 1 : 0)) : ''
       ].join('|');
 
@@ -270,25 +293,27 @@ window.KP = window.KP || {};
         pc.innerHTML = '<h2>' + (g.blurPaused ? 'PAUSED (TAB BLUR)' : 'PAUSED — FILE ON HOLD') + '</h2><div class="kp-note">Assists adjust difficulty freely — zero judgment.</div>';
         pc.appendChild(this._btn('Resume', 'center ' + (g.menuIdx === 0 ? 'selected' : ''), function () { g.resumeFromPause(); }));
 
-        // Sahayata Parry slider
+        // Sahayata Parry slider (updates label in-place so dragging works smoothly!)
         var pr = document.createElement('div');
         pr.className = 'kp-slider-row';
-        pr.innerHTML = '<label for="sl-parry"><span>Sahayata: Parry Window</span><span>' + g.save.assists.parryWindowMult.toFixed(1) + 'x</span></label><input id="sl-parry" type="range" min="1" max="2" step="0.2" value="' + g.save.assists.parryWindowMult + '">';
+        pr.innerHTML = '<label for="sl-parry"><span>Sahayata: Parry Window</span><span id="lbl-parry">' + g.save.assists.parryWindowMult.toFixed(1) + 'x</span></label><input id="sl-parry" type="range" min="1" max="2" step="0.2" value="' + g.save.assists.parryWindowMult + '">';
         pr.querySelector('input').addEventListener('input', function (e) {
           g.save.assists.parryWindowMult = parseFloat(e.target.value);
+          var lbl = document.getElementById('lbl-parry');
+          if (lbl) lbl.textContent = g.save.assists.parryWindowMult.toFixed(1) + 'x';
           KP.persistSave(g.save);
-          DomUI.lastKey = '';
         });
         pc.appendChild(pr);
 
-        // Sahayata Damage slider
+        // Sahayata Damage slider (updates label in-place!)
         var dr = document.createElement('div');
         dr.className = 'kp-slider-row';
-        dr.innerHTML = '<label for="sl-dmg"><span>Sahayata: Damage Taken</span><span>' + Math.round(g.save.assists.damageTakenMult * 100) + '%</span></label><input id="sl-dmg" type="range" min="0.3" max="1" step="0.1" value="' + g.save.assists.damageTakenMult + '">';
+        dr.innerHTML = '<label for="sl-dmg"><span>Sahayata: Damage Taken</span><span id="lbl-dmg">' + Math.round(g.save.assists.damageTakenMult * 100) + '%</span></label><input id="sl-dmg" type="range" min="0.3" max="1" step="0.1" value="' + g.save.assists.damageTakenMult + '">';
         dr.querySelector('input').addEventListener('input', function (e) {
           g.save.assists.damageTakenMult = parseFloat(e.target.value);
+          var lbl = document.getElementById('lbl-dmg');
+          if (lbl) lbl.textContent = Math.round(g.save.assists.damageTakenMult * 100) + '%';
           KP.persistSave(g.save);
-          DomUI.lastKey = '';
         });
         pc.appendChild(dr);
 
@@ -316,8 +341,10 @@ window.KP = window.KP || {};
           }
         ));
         pc.appendChild(this._btn('Return to Title', 'center ' + (g.menuIdx === 6 ? 'selected' : ''), function () {
-          g.mode = 'title';
+          g.dialogue = null;
           g.blurPaused = false;
+          g.mode = 'title';
+          KP.input.clearBuffers();
           KP.audio.setPaused(false);
         }));
 
@@ -343,7 +370,26 @@ window.KP = window.KP || {};
         ec.innerHTML = '<div class="kp-sub">' + g.ending.tag + '</div><h2>' + g.ending.title + '</h2>' +
           g.ending.lines.map(function (l) { return '<div class="kp-note">' + l + '</div>'; }).join('') +
           '<div class="kp-sub">AGE ' + g.save.age + 'Y • DEATHS ' + g.save.deaths + ' • PARRIES ' + g.save.stats.parries + ' • DETONATIONS ' + g.save.stats.detonations + '</div>';
-        ec.appendChild(this._btn('PLAY AGAIN (NEW FILE)', 'kp-btn-primary', function () { g.hardResetState(); }));
+        var ecBtnLabel = g.endingGuard > 0
+          ? 'Please wait...'
+          : (g.endingResetArmed ? 'CONFIRM NEW FILE (WIPES SAVE)?' : 'PLAY AGAIN (NEW FILE)');
+        var ecBtn = this._btn(ecBtnLabel, 'kp-btn-primary', function () {
+          if (g.endingGuard > 0) return;
+          if (!g.endingResetArmed) {
+            g.endingResetArmed = true;
+            KP.audio.playPuzzleTick(false);
+          } else {
+            g.hardResetState();
+          }
+        });
+        if (g.endingGuard > 0) ecBtn.disabled = true;
+        ec.appendChild(ecBtn);
+        if (g.endingGuard <= 0) {
+          var hint = document.createElement('div');
+          hint.className = 'kp-note';
+          hint.textContent = g.endingResetArmed ? 'Press Enter or click again to wipe save and start fresh.' : 'Space will not wipe your save. Confirm twice to start a new file.';
+          ec.appendChild(hint);
+        }
         ov.appendChild(ec);
         return;
       }

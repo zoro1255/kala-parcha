@@ -25,15 +25,15 @@ window.KP = window.KP || {};
   };
 
   // Standard Gamepad mapping indices
-  // 0:A/Cross, 1:B/Circle, 2:X/Square, 3:Y/Triangle, 5:RB/R1, 7:RT/R2, 9:Start, 12-15:D-pad
+  // 0:A/Cross, 1:B/Circle, 2:X/Square, 3:Y/Triangle, 4:LB/L1, 5:RB/R1, 7:RT/R2, 9:Start, 12-15:D-pad
   var PAD_MAP = {
     jump: 0,
     parry: 1,
     attack: 2,
     heal: 3,
+    interact: 4,
     dash: 5,
     detonate: 7,
-    interact: 0,
     confirm: 0,
     pause: 9,
     up: 12,
@@ -190,6 +190,7 @@ window.KP = window.KP || {};
         this.buffers[ACTIONS[i]] = 0;
         this.pendingPress[ACTIONS[i]] = false;
       }
+      this.touchPending = {};
     },
 
     // Call once per fixed simulation step. Pass freezeBuffers=true during hitstop.
@@ -348,12 +349,28 @@ window.KP = window.KP || {};
       return !!this.justPressed[action];
     },
 
+    hasBuffer: function (action) {
+      return this.buffers[action] > 0;
+    },
+
     consumeBuffer: function (action) {
       if (this.buffers[action] > 0) {
         this.buffers[action] = 0;
         return true;
       }
       return false;
+    },
+
+    promptTag: function () {
+      if (this.mode === 'touch') return 'TAP';
+      if (this.mode === 'gamepad') return '[LB]';
+      return '[E]';
+    },
+
+    bellTag: function () {
+      if (this.mode === 'touch') return 'TAP';
+      if (this.mode === 'gamepad') return '[LB/X]';
+      return '[J/E]';
     },
 
     glyph: function (action) {
@@ -363,7 +380,7 @@ window.KP = window.KP || {};
       };
       var gp = {
         jump: 'A', attack: 'X', parry: 'B', dash: 'RB',
-        detonate: 'RT', heal: 'Y', interact: 'A', pause: 'START', mute: 'M'
+        detonate: 'RT', heal: 'Y', interact: 'LB', pause: 'START', mute: 'M'
       };
       return this.mode === 'gamepad' ? (gp[action] || action) : (kb[action] || action);
     }

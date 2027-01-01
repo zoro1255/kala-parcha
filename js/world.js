@@ -293,23 +293,24 @@ window.KP = window.KP || {};
         ctx.fillText(dr.label, dr.x + dr.w / 2, dr.y - 10);
       }
 
-      // Yaksha brass Gate Bell
+      // Yaksha brass Gate Bell (shows cooldown state so stun-lock is impossible!)
       if (room.bell) {
-        var ringOff = game.bellTimer > 0 ? Math.sin(t * 50) * 6 : 0;
+        var bellCooling = game.bellTimer > 0.9;
+        var ringOff = game.bellTimer > 6.6 ? Math.sin(t * 50) * 6 : 0;
         ctx.strokeStyle = INK; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(room.bell.x, 0); ctx.lineTo(room.bell.x, room.bell.y - 18); ctx.stroke();
         ctx.save();
         ctx.translate(room.bell.x, room.bell.y - 18);
         ctx.rotate(ringOff * 0.06);
-        ctx.fillStyle = BRASS;
+        ctx.fillStyle = bellCooling ? '#6e583a' : BRASS;
         ctx.beginPath();
         ctx.moveTo(-8, 0); ctx.quadraticCurveTo(0, -4, 8, 0);
         ctx.lineTo(15, 20); ctx.lineTo(-15, 20); ctx.closePath();
         ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
         ctx.fillStyle = '#5c3c16'; ctx.beginPath(); ctx.arc(0, 22, 3.5, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText('RING [J/E]', room.bell.x, room.bell.y + 20);
+        ctx.fillStyle = bellCooling ? '#d9a48a' : PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillText(game.bellTimer > 0 ? ('COOLING ' + Math.ceil(game.bellTimer) + 's') : ('RING ' + KP.input.bellTag()), room.bell.x, room.bell.y + 20);
       }
 
       // Rangoli lock shrine
@@ -321,7 +322,7 @@ window.KP = window.KP || {};
         ctx.strokeStyle = save.puzzles.rangoliSolved ? '#85dbad' : BRASS; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.moveTo(px, py - 15); ctx.lineTo(px + 13, py - 9); ctx.lineTo(px, py - 3); ctx.lineTo(px - 13, py - 9); ctx.closePath(); ctx.stroke();
         ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText(save.puzzles.rangoliSolved ? 'RANGOLI OK' : 'RANGOLI [E]', px, py - 24);
+        ctx.fillText(save.puzzles.rangoliSolved ? 'RANGOLI OK' : ('RANGOLI ' + KP.input.promptTag()), px, py - 24);
       }
 
       // Sarkari Audit Time-Skip Lever
@@ -335,7 +336,7 @@ window.KP = window.KP || {};
         ctx.fillStyle = pulled ? '#54c788' : VERM;
         ctx.beginPath(); ctx.arc(pulled ? lx + 10 : lx - 10, ly - 24, 5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
         ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText(pulled ? 'BACKDATED' : 'TIME LEVER [E]', lx, ly - 33);
+        ctx.fillText(pulled ? 'BACKDATED' : ('TIME LEVER ' + KP.input.promptTag()), lx, ly - 33);
       }
 
       // Baoli brass sluice valves
@@ -348,7 +349,7 @@ window.KP = window.KP || {};
           ctx.strokeStyle = pressed ? '#85dbad' : BRASS; ctx.lineWidth = 2.2;
           ctx.beginPath(); ctx.arc(bv.x, bv.y - 12, 7.5, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = PAPER; ctx.font = 'bold 7px Georgia, serif'; ctx.textAlign = 'center';
-          ctx.fillText(bv.label + ' [E]', bv.x, bv.y - 26);
+          ctx.fillText(pressed ? (bv.label + ' OK') : (bv.label + ' ' + KP.input.promptTag()), bv.x, bv.y - 26);
         }
       }
 
@@ -370,7 +371,7 @@ window.KP = window.KP || {};
             ctx.beginPath(); ctx.moveTo(m.x, m.y - 42 + Math.sin(t * 14 + dm)); ctx.quadraticCurveTo(m.x + 4, m.y - 34, m.x, m.y - 30); ctx.quadraticCurveTo(m.x - 4, m.y - 34, m.x, m.y - 42); ctx.fill();
           }
           ctx.fillStyle = ok ? '#9cf0bd' : PAPER; ctx.font = 'bold 7px Georgia, serif'; ctx.textAlign = 'center';
-          ctx.fillText(ok ? 'LIT' : 'TURN [E]', m.x, m.y - 46);
+          ctx.fillText(ok ? 'LIT' : ('TURN ' + KP.input.promptTag()), m.x, m.y - 46);
         }
         if (save.puzzles.diyaSolved || litCount === 4) {
           ctx.strokeStyle = 'rgba(239, 226, 198, 0.78)'; ctx.lineWidth = 2;
@@ -391,7 +392,7 @@ window.KP = window.KP || {};
           ctx.fillStyle = pk.kind === 'totka' ? VERM : PAPER;
           ctx.fillRect(pk.x - 2, pyy - 2, 4, 4);
           ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-          ctx.fillText(pk.label + ' [E]', pk.x, pyy - 12);
+          ctx.fillText(pk.label + ' ' + KP.input.promptTag(), pk.x, pyy - 12);
         }
       }
 
