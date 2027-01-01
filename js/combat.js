@@ -55,7 +55,8 @@ window.KP = window.KP || {};
         vetal: 58,
         auntie: 72,
         crow_scout: 48,
-        shadow_echo: 90
+        shadow_echo: 90,
+        tt_inspector: 76
       }[def.type] || 65;
 
       var size = {
@@ -64,7 +65,8 @@ window.KP = window.KP || {};
         vetal: { w: 20, h: 34 },
         auntie: { w: 22, h: 40 },
         crow_scout: { w: 24, h: 24 },
-        shadow_echo: { w: 20, h: 34 }
+        shadow_echo: { w: 20, h: 34 },
+        tt_inspector: { w: 22, h: 42 }
       }[def.type] || { w: 22, h: 38 };
 
       var echoMode = null;
@@ -88,7 +90,7 @@ window.KP = window.KP || {};
         hp: Math.round(baseHp * agedScale),
         maxHp: Math.round(baseHp * agedScale),
         dmg: Math.round((def.type === 'stamp_clerk' ? 20 : 14) * agedScale),
-        karma: Math.round((def.type === 'shadow_echo' ? Math.max(25, def.corpseKarma || 0) : (def.type === 'stamp_clerk' ? 38 : 28))),
+        karma: Math.round((def.type === 'shadow_echo' ? Math.max(25, def.corpseKarma || 0) : (def.type === 'stamp_clerk' ? 38 : (def.type === 'tt_inspector' ? 36 : 28)))),
         corpseKarma: def.corpseKarma || 0,
         thappa: 0,
         thappaAge: 0,
@@ -623,13 +625,15 @@ window.KP = window.KP || {};
 
       if (inp.hasBuffer('dash') && p.dashCd <= 0 && p.state !== 'hurt') {
         inp.consumeBuffer('dash');
+        var gripMult = 1 + (save.upgrades.railGrip || 0) * 0.15;
+        var railBoost = save.railDash ? 1.25 : 1.0;
         p.state = 'dash';
-        p.stateTimer = 0.19;
+        p.stateTimer = save.railDash ? 0.25 : 0.19;
         p.dashCd = KP.calcDashCooldown(save);
-        p.invuln = Math.max(p.invuln, 0.22);
+        p.invuln = Math.max(p.invuln, save.railDash ? 0.28 : 0.22);
         var ddir = Math.abs(inp.moveX) > 0.2 ? KP.sign(inp.moveX) : p.facing;
         p.facing = ddir;
-        p.vx = ddir * DASH_SPEED;
+        p.vx = ddir * DASH_SPEED * gripMult * railBoost;
         p.vy = 0;
         save.flags.lastHabits.dashes++;
         KP.audio.playDash();
@@ -661,7 +665,8 @@ window.KP = window.KP || {};
         p.state = 'attack';
         p.comboStep = p.comboWindow > 0 ? (p.comboStep + 1) % 3 : 0;
         p.comboWindow = 0.56;
-        p.attackDur = p.comboStep === 2 ? 0.24 : 0.17;
+        var whistleMult = save.equippedTotkas.indexOf('brass_whistle') >= 0 ? 0.82 : 1.0;
+        p.attackDur = (p.comboStep === 2 ? 0.24 : 0.17) * whistleMult;
         p.stateTimer = p.attackDur;
         p.attackHitIds = {};
         p.vx = p.facing * 55;
@@ -969,9 +974,10 @@ window.KP = window.KP || {};
                   e.attackCd = 0.8;
                 } else {
                   e.state = 'windup';
-                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop');
+                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop' || e.type === 'tt_inspector');
                   e.unparryable = canRed && Math.random() < 0.36;
-                  e.stateTimer = e.unparryable ? 0.56 : (e.type === 'vetal' ? 0.5 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : 0.46));
+                  var extraWarn = (e.unparryable && (game.save.upgrades.chainSense || 0) > 0) ? 0.12 : 0;
+                  e.stateTimer = (e.unparryable ? 0.56 : (e.type === 'vetal' ? 0.5 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : (e.type === 'tt_inspector' ? 0.42 : 0.46)))) + extraWarn;
                   if (e.unparryable) KP.audio.playDangerFlash();
                 }
               }
@@ -1240,7 +1246,8 @@ window.KP = window.KP || {};
             b.attackHit = false;
             b.moveIdx = (b.moveIdx + 1) % 3;
             b.unparryable = (b.moveIdx === 2);
-            b.stateTimer = b.unparryable ? 0.66 : 0.54;
+            var bWarnExtra = (b.unparryable && (game.save.upgrades.chainSense || 0) > 0) ? 0.12 : 0;
+            b.stateTimer = (b.unparryable ? 0.66 : 0.54) + bWarnExtra;
             if (b.bossId === 'power_lineman' && KP.audio.playLinemanCue) {
               KP.audio.playLinemanCue(b.unparryable);
             } else if (b.unparryable) {

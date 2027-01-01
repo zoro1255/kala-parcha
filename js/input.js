@@ -16,9 +16,11 @@ window.KP = window.KP || {};
     KeyJ: 'attack',
     KeyK: 'parry',
     KeyL: 'dash',
+    ShiftLeft: 'dash', ShiftRight: 'dash',
     KeyU: 'detonate',
     KeyH: 'heal',
     KeyE: 'interact',
+    Tab: 'map',
     Enter: 'confirm',
     Escape: 'pause',
     KeyM: 'mute'
@@ -45,13 +47,18 @@ window.KP = window.KP || {};
   var ACTIONS = [
     'left', 'right', 'up', 'down',
     'jump', 'attack', 'parry', 'dash', 'detonate', 'heal',
-    'interact', 'confirm', 'pause', 'mute'
+    'interact', 'map', 'confirm', 'pause', 'mute'
   ];
 
   var Input = {
     mode: 'keyboard', // 'keyboard' | 'gamepad' | 'touch'
     keysDown: {},
     pendingPress: {},
+    mouseHeld: {},
+    mousePending: {},
+    mouseAimX: null,
+    mouseCanvasX: null,
+    mouseCanvasY: null,
     touchAxis: { x: 0, y: 0 },
     touchHeld: {},
     touchPending: {},
@@ -90,7 +97,7 @@ window.KP = window.KP || {};
         if (self._onFirstGesture) self._onFirstGesture();
         var act = KEY_MAP[e.code];
         if (act) {
-          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) {
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].indexOf(e.code) >= 0) {
             e.preventDefault();
           }
           self.keysDown[e.code] = true;
@@ -120,6 +127,78 @@ window.KP = window.KP || {};
       window.addEventListener('touchend', function () {
         if (self._onFirstGesture) self._onFirstGesture();
       }, { passive: true });
+
+      // PC & Laptop Mouse Controls (LMB Jab toward cursor, RMB Parry, MMB/Wheel Stamp when sealed!)
+      window.addEventListener('mousemove', function (e) {
+        var g = KP.game;
+        if (!g || !g.canvas) return;
+        var rect = g.canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        self.mouseCanvasX = ((e.clientX - rect.left) / rect.width) * KP.W;
+        self.mouseCanvasY = ((e.clientY - rect.top) / rect.height) * KP.H;
+        self.mouseAimX = self.mouseCanvasX + (g.camX || 0);
+      }, { passive: true });
+
+      window.addEventListener('contextmenu', function (e) {
+        var g = KP.game;
+        if (g && e.target === g.canvas && g.mode === 'play') e.preventDefault();
+      });
+
+      window.addEventListener('pointerdown', function (e) {
+        if (e.pointerType === 'touch') return;
+        var g = KP.game;
+        if (!g || e.target !== g.canvas || g.mode !== 'play') return;
+        if (self._onFirstGesture) self._onFirstGesture();
+        var rect = g.canvas.getBoundingClientRect();
+        var lx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * KP.W;
+        var ly = ((e.clientY - rect.top) / Math.max(1, rect.height)) * KP.H;
+        self.mouseCanvasX = lx;
+        self.mouseCanvasY = ly;
+        self.mouseAimX = lx + (g.camX || 0);
+        // Let top-left HP/Haldi click heal (do not also jab!)
+        if (e.button === 0 && lx >= 8 && lx <= 206 && ly >= 8 && ly <= 54) {
+          self.mousePending.heal = true;
+          return;
+        }
+        // Let direct click near interact prompt box trigger interact!
+        if (e.button === 0 && g.promptText && g.player &&
+            Math.abs(lx - (g.player.x + g.player.w / 2 - (g.camX || 0))) < 58 &&
+            ly >= g.player.y - 54 && ly <= g.player.y + 4) {
+          self.mousePending.interact = true;
+          return;
+        }
+        if (e.button === 0) {
+          if (g.player && g.player.state !== 'attack') {
+            g.player.facing = (self.mouseAimX >= g.player.x + g.player.w / 2) ? 1 : -1;
+          }
+          self.mouseHeld.attack = true;
+          self.mousePending.attack = true;
+          self.mode = 'keyboard';
+        } else if (e.button === 2) {
+          self.mouseHeld.parry = true;
+          self.mousePending.parry = true;
+          self.mode = 'keyboard';
+        } else if (e.button === 1) {
+          e.preventDefault();
+          self.mousePending.detonate = true;
+          self.mode = 'keyboard';
+        }
+      });
+
+      window.addEventListener('pointerup', function (e) {
+        if (e.button === 0) self.mouseHeld.attack = false;
+        if (e.button === 2) self.mouseHeld.parry = false;
+      });
+
+      window.addEventListener('wheel', function (e) {
+        var g = KP.game;
+        if (!g || e.target !== g.canvas || g.mode !== 'play') return;
+        // Safety: wheel triggers Stamp ONLY when a sealed target is in range (no accidental trackpad +1y whiff!)
+        if (KP.combat && KP.combat.canDetonate && KP.combat.canDetonate(g)) {
+          e.preventDefault();
+          self.mousePending.detonate = true;
+        }
+      }, { passive: false });
 
       window.addEventListener('gamepadconnected', function (e) {
         self.padConnected = true;
@@ -174,6 +253,8 @@ window.KP = window.KP || {};
     clearAll: function () {
       this.keysDown = {};
       this.pendingPress = {};
+      this.mouseHeld = {};
+      this.mousePending = {};
       this.clearTouch();
       this.moveX = 0;
       this.moveY = 0;
@@ -190,6 +271,7 @@ window.KP = window.KP || {};
         this.buffers[ACTIONS[i]] = 0;
         this.pendingPress[ACTIONS[i]] = false;
       }
+      this.mousePending = {};
       this.touchPending = {};
     },
 
@@ -220,6 +302,20 @@ window.KP = window.KP || {};
         if (this.pendingPress[pa]) {
           latched[pa] = true;
           this.pendingPress[pa] = false;
+        }
+      }
+
+      // Merge mouse buttons & pending clicks
+      var mHeldKeys = Object.keys(this.mouseHeld);
+      for (var mh = 0; mh < mHeldKeys.length; mh++) {
+        if (this.mouseHeld[mHeldKeys[mh]]) cur[mHeldKeys[mh]] = true;
+      }
+      var mPendKeys = Object.keys(this.mousePending);
+      for (var mp = 0; mp < mPendKeys.length; mp++) {
+        var ma = mPendKeys[mp];
+        if (this.mousePending[ma]) {
+          latched[ma] = true;
+          this.mousePending[ma] = false;
         }
       }
 
@@ -375,12 +471,12 @@ window.KP = window.KP || {};
 
     glyph: function (action) {
       var kb = {
-        jump: 'SPACE', attack: 'J', parry: 'K', dash: 'L',
-        detonate: 'U', heal: 'H', interact: 'E', pause: 'ESC', mute: 'M'
+        jump: 'SPACE', attack: 'J/LMB', parry: 'K/RMB', dash: 'L/SHIFT',
+        detonate: 'U/MMB', heal: 'H', interact: 'E', map: 'TAB', pause: 'ESC', mute: 'M'
       };
       var gp = {
         jump: 'A', attack: 'X', parry: 'B', dash: 'RB',
-        detonate: 'RT', heal: 'Y', interact: 'LB', pause: 'START', mute: 'M'
+        detonate: 'RT', heal: 'Y', interact: 'LB', map: 'SELECT', pause: 'START', mute: 'M'
       };
       return this.mode === 'gamepad' ? (gp[action] || action) : (kb[action] || action);
     }

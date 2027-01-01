@@ -77,6 +77,23 @@ window.KP = window.KP || {};
 
   // Unified dark side-view pixel-art palettes (matches Martial Hero 2 & GothicVania stone tones!)
   KP.AREA_PALETTES = {
+    train: {
+      early: {
+        skyTop: '#0d101c', skyBot: '#1d273b', haze: '#334054',
+        far: '#121826', mid: '#1b2436', tileTop: '#6b788a', tile: '#2f3a4d',
+        tileDark: '#141924', accent: '#d9a44a', lamp: '#f5d480', blood: '#c8282b'
+      },
+      mid: {
+        skyTop: '#0d0e17', skyBot: '#24232e', haze: '#423836',
+        far: '#14151f', mid: '#212029', tileTop: '#696256', tile: '#302c2b',
+        tileDark: '#141214', accent: '#c98e40', lamp: '#e6b86a', blood: '#c8242e'
+      },
+      late: {
+        skyTop: '#0c0812', skyBot: '#2e161d', haze: '#542328',
+        far: '#140c12', mid: '#21131a', tileTop: '#5e3838', tile: '#291a1d',
+        tileDark: '#120a0d', accent: '#e0503e', lamp: '#eb885e', blood: '#e82032'
+      }
+    },
     bazaar: {
       early: {
         skyTop: '#14101d', skyBot: '#322038', haze: '#542c3b',
@@ -205,6 +222,7 @@ window.KP = window.KP || {};
       checkpointX: 112,
       checkpointY: 268,
       doubleJump: false,
+      railDash: false,
       upgrades: {
         parryWindow: 0,   // max 2 (+35ms each)
         tikaCap: 0,       // max 2 (+2 max thappa seals)
@@ -213,7 +231,9 @@ window.KP = window.KP || {};
         healCharges: 0,   // max 2 (+1 haldi charge)
         karmaGain: 0,     // max 1 (+25% karma)
         maxHp: 0,         // max 1 (+30 max HP)
-        shadowSense: 0    // max 1 (wider perfect-parry window + echo bonus)
+        shadowSense: 0,   // max 1 (wider perfect-parry window + echo bonus)
+        railGrip: 0,      // max 2 (+15% dash speed/reach)
+        chainSense: 0     // max 1 (earlier telegraph warning sound/duration)
       },
       foundTotkas: [],    // ['nimbu_mirchi', 'nazar_battu', 'kalava']
       equippedTotkas: [], // max 3
@@ -226,12 +246,19 @@ window.KP = window.KP || {};
         rangoliSolved: false,
         rangoliRound: 0,
         diyaSolved: false,
-        diyaAngles: [0, 1, 2, 1]
+        diyaAngles: [0, 1, 2, 1],
+        trainChainSolved: false,
+        trainChainOrder: [],
+        trainShortcut: false
+      },
+      quests: {
+        ticketLedger: 0 // 0=unstarted, 1=active, 2=hasPass, 3=turnedIn
       },
       flags: {
         metChaiwala: false,
         metEngineer: false,
         metAuntie: false,
+        metStationMaster: false,
         introSeen: false,
         touchTutDone: false,
         yakshaBellRung: false,
@@ -240,6 +267,7 @@ window.KP = window.KP || {};
         secretCoupon: false,
         secretAuditFound: false,
         pralayaClearance: false,
+        berthPassFound: false,
         lastHabits: { attacks: 0, parries: 0, dashes: 0 }
       },
       // Corpse shadow-echo left after death
@@ -332,7 +360,9 @@ window.KP = window.KP || {};
   };
 
   KP.calcDashCooldown = function (save) {
-    return (save.upgrades.dashCd || 0) > 0 ? 0.38 : 0.52;
+    var cd = (save.upgrades.dashCd || 0) > 0 ? 0.38 : 0.52;
+    if (save.railDash) cd -= 0.06;
+    return Math.max(0.28, cd);
   };
 
   KP.calcKarmaMult = function (save) {

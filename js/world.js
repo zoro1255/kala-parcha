@@ -181,6 +181,32 @@ window.KP = window.KP || {};
         ctx.beginPath(); ctx.moveTo(0, 44); ctx.quadraticCurveTo(320, 74, 640, 42); ctx.stroke();
         pxRect(ctx, 314, 24, 12, 14, '#3d1518', '#0e0a14');
         ctx.fillStyle = '#ff4d5a'; ctx.fillRect(317, 38, 6, 4);
+      } else if (kind === 'train_car') {
+        // Indian Railways night sleeper car interior: streaking window poles, blue-steel berths, ceiling fans!
+        pxRect(ctx, 0, 24, KP.W, 276, '#1a2130');
+        // Passing night railway windows with rushing lights
+        var rush = Math.floor(t * 280) % 240;
+        for (var tw = 24; tw < KP.W; tw += 156) {
+          pxRect(ctx, tw, 76, 104, 62, '#0d111c', '#3d4d63');
+          ctx.fillStyle = age >= 100 ? 'rgba(200,40,43,0.45)' : 'rgba(242,212,133,0.38)';
+          var lx = tw + 104 - (rush % 104);
+          ctx.fillRect(lx, 84, 10, 48);
+          ctx.fillStyle = '#3d4d63';
+          ctx.fillRect(tw, 104, 104, 3);
+          ctx.fillRect(tw, 118, 104, 2);
+          // Luggage rack strip above window
+          pxRect(ctx, tw - 4, 62, 112, 5, '#4c596e', '#0e0a14');
+        }
+        // Lower blue-rexine paneling & brass berth numbers
+        pxRect(ctx, 0, 212, KP.W, 88, '#162436');
+        ctx.fillStyle = '#c9953b';
+        ctx.fillRect(0, 210, KP.W, 2);
+        // Overhead spinning fans
+        for (var fi = 96; fi < KP.W; fi += 220) {
+          ctx.fillStyle = '#0e0a14'; ctx.fillRect(fi, 24, 4, 20);
+          var blade = Math.floor(t * 16) % 2 === 0 ? 22 : 12;
+          ctx.fillStyle = '#475266'; ctx.fillRect(fi + 2 - blade, 44, blade * 2, 3);
+        }
       } else if (kind === 'exam') {
         // Exam Hall interior: dusty chalkboard, benches, ceiling fans!
         pxRect(ctx, 136, 62, 368, 118, '#172b24', '#4e3326');
@@ -307,6 +333,17 @@ window.KP = window.KP || {};
         ctx.quadraticCurveTo(bx + bw + 44, by + 24 + age * 0.1, bx + 220, by + 8);
         ctx.stroke();
       }
+      // Speeding catenary poles & track rails on Night Train outdoor rooms!
+      if (room.area === 'train') {
+        var poleOff = Math.round((t * 220) % 240);
+        for (var tp = -poleOff; tp < KP.W + 240; tp += 240) {
+          ctx.fillStyle = '#0c0d14';
+          ctx.fillRect(tp, 16, 8, 284);
+          ctx.fillRect(tp - 18, 24, 44, 5);
+        }
+        ctx.fillStyle = '#0c0d14';
+        ctx.fillRect(0, 28, KP.W, 2);
+      }
     },
 
     drawRoom: function (ctx, room, camX, t, save, pal, game) {
@@ -329,11 +366,13 @@ window.KP = window.KP || {};
         for (var i = 0; i < room.props.length; i++) {
           var pr = room.props[i];
           if (pr.kind === 'banner') {
-            pxRect(ctx, pr.x - 62, pr.y, 124, 20, age >= 60 ? '#402226' : '#6e1e26', INK);
-            ctx.strokeStyle = BRASS; ctx.lineWidth = 1;
-            ctx.strokeRect(pr.x - 59.5, pr.y + 2.5, 119, 15);
-            ctx.fillStyle = PAPER;
             ctx.font = 'bold 8px "Courier New", monospace';
+            var bw = Math.max(124, Math.ceil(ctx.measureText(pr.text).width + 18));
+            var bx = Math.round(pr.x - bw / 2);
+            pxRect(ctx, bx, pr.y, bw, 20, age >= 60 ? '#402226' : '#6e1e26', INK);
+            ctx.strokeStyle = BRASS; ctx.lineWidth = 1;
+            ctx.strokeRect(bx + 2.5, pr.y + 2.5, bw - 5, 15);
+            ctx.fillStyle = PAPER;
             ctx.textAlign = 'center';
             ctx.fillText(pr.text, pr.x, pr.y + 13);
           } else if (pr.kind === 'puddle') {
@@ -453,10 +492,12 @@ window.KP = window.KP || {};
         } else {
           pxRect(ctx, dr.x + dr.w / 2 - 3, dr.y + 2, 6, 5, locked ? VERM : BRASS, INK);
         }
-        ctx.fillStyle = locked ? '#e8958a' : PAPER;
-        ctx.font = 'bold 7.5px "Courier New", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(dr.label, dr.x + dr.w / 2, dr.y - 6);
+        if (!(game.promptText && game.mode === 'play' && game.promptText.indexOf(dr.label) >= 0)) {
+          ctx.fillStyle = locked ? '#e8958a' : PAPER;
+          ctx.font = 'bold 7.5px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(dr.label, dr.x + dr.w / 2, dr.y - 6);
+        }
       }
 
       // Yaksha brass Gate Bell (with real cooldown indicator!)
@@ -494,6 +535,19 @@ window.KP = window.KP || {};
         pxRect(ctx, (pulled ? lx + 6 : lx - 14), ly - 28, 8, 8, pulled ? '#54c788' : VERM, INK);
         ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
         ctx.fillText(pulled ? 'BACKDATED' : ('TIME LEVER ' + promptTag), lx, ly - 33);
+      }
+
+      // Night Train AC Coach emergency pull-chains (3 -> 1 -> 2!)
+      if (room.trainChains) {
+        for (var tc = 0; tc < room.trainChains.length; tc++) {
+          var ch = room.trainChains[tc];
+          var pulledC = save.puzzles.trainChainOrder.indexOf(ch.id) >= 0 || save.puzzles.trainChainSolved;
+          ctx.fillStyle = '#c9953b';
+          ctx.fillRect(ch.x - 1, 24, 2, ch.y - (pulledC ? 40 : 54));
+          pxRect(ctx, ch.x - 8, ch.y - (pulledC ? 40 : 54), 16, 10, pulledC ? '#54c788' : VERM, INK);
+          ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText(pulledC ? (ch.label + ' OK') : (ch.label + ' ' + promptTag), ch.x, ch.y - 60);
+        }
       }
 
       // Baoli brass sluice valves

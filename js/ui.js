@@ -57,13 +57,13 @@ window.KP = window.KP || {};
       ctx.fillText('JHINGUR   |   Parry & Stamp Action', 320, 127);
 
       // Compact hand-inked control strip (keeps sky and rooftops open)
-      handbillBox(ctx, 112, 148, 416, 40, 'rgba(23, 17, 16, 0.88)', KP.PAL.BRASS, 22);
+      handbillBox(ctx, 92, 148, 456, 40, 'rgba(23, 17, 16, 0.88)', KP.PAL.BRASS, 22);
       ctx.fillStyle = KP.PAL.PAPER;
-      ctx.font = 'bold 9.5px "Trebuchet MS", sans-serif';
-      ctx.fillText('J Jab  •  K Kavach (Parry)  •  L Dash  •  H Haldi  •  U Stamp', 320, 165);
+      ctx.font = 'bold 9px "Trebuchet MS", sans-serif';
+      ctx.fillText('J/LMB Jab  •  K/RMB Parry  •  U/MMB Stamp  •  L/Shift Dash  •  H Haldi', 320, 165);
       ctx.fillStyle = KP.PAL.BRASS_LT;
       ctx.font = '8.5px "Trebuchet MS", sans-serif';
-      ctx.fillText('Space Jump  •  E Use  •  Esc Pause  •  M Mute', 320, 180);
+      ctx.fillText('WASD/Arrows Move  •  Space Jump  •  E Use  •  Tab Map  •  Esc Pause  •  M Mute', 320, 180);
 
       if (KP.input.padConnected) {
         ctx.fillStyle = KP.PAL.PAPER;
@@ -107,7 +107,8 @@ window.KP = window.KP || {};
         var tCodes = {
           nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL',
           tatkal_token: 'TT', duplicate_seal: 'DS', fuse_wire: 'FW',
-          cement_sole: 'CS', grace_chit: 'GC', pralaya_seal: 'PS'
+          cement_sole: 'CS', grace_chit: 'GC', pralaya_seal: 'PS',
+          brass_whistle: 'BW'
         };
         for (var tk = 0; tk < 3; tk++) {
           var eq = save.equippedTotkas[tk];
@@ -118,24 +119,24 @@ window.KP = window.KP || {};
         }
       }
 
-      // Top-right: File Age stamp (shifted clear of SVG mute/pause icons, widened for full room names!)
+      // Top-right: File Age stamp (shifted left of Map/Mute/Pause SVG icons!)
       var isPralaya = save.age >= 100;
-      handbillBox(ctx, 358, 8, 168, 38, isPralaya ? 'rgba(68, 16, 18, 0.94)' : 'rgba(20, 16, 29, 0.92)', isPralaya ? KP.PAL.VERM : KP.PAL.BRASS, 44);
+      handbillBox(ctx, 306, 8, 168, 38, isPralaya ? 'rgba(68, 16, 18, 0.94)' : 'rgba(20, 16, 29, 0.92)', isPralaya ? KP.PAL.VERM : KP.PAL.BRASS, 44);
       ctx.textAlign = 'right';
       ctx.fillStyle = isPralaya ? '#f2a49c' : KP.PAL.PAPER;
       ctx.font = 'bold 10px Georgia, serif';
-      ctx.fillText('AGE ' + save.age + 'Y  [' + KP.getEraLabel(save.age) + ']', 518, 23);
+      ctx.fillText('AGE ' + save.age + 'Y  [' + KP.getEraLabel(save.age) + ']', 466, 23);
       ctx.fillStyle = KP.PAL.OCHRE;
       ctx.font = '8px "Trebuchet MS", sans-serif';
-      ctx.fillText(game.room.name.slice(0, 28), 518, 36);
+      ctx.fillText(game.room.name.slice(0, 28), 466, 36);
 
-      // Compact keyboard/gamepad strip (hidden in touch mode / non-play states)
+      // Compact keyboard/mouse/gamepad strip (hidden in touch mode / non-play states)
       if (game.mode === 'play' && inp.mode !== 'touch') {
-        ctx.fillStyle = 'rgba(23, 17, 16, 0.8)';
-        ctx.fillRect(8, 338, 434, 16);
+        ctx.fillStyle = 'rgba(23, 17, 16, 0.82)';
+        ctx.fillRect(8, 338, 624, 16);
         ctx.textAlign = 'left';
         ctx.fillStyle = KP.PAL.KHADI;
-        ctx.font = 'bold 8px "Trebuchet MS", sans-serif';
+        ctx.font = 'bold 7.6px "Trebuchet MS", sans-serif';
         ctx.fillText(
           inp.glyph('attack') + ': Jab   ' +
           inp.glyph('parry') + ': Parry   ' +
@@ -143,6 +144,7 @@ window.KP = window.KP || {};
           inp.glyph('detonate') + ': Stamp   ' +
           inp.glyph('heal') + ': Haldi   ' +
           inp.glyph('interact') + ': Use   ' +
+          inp.glyph('map') + ': Map   ' +
           inp.glyph('pause') + ': Pause',
           14, 349
         );

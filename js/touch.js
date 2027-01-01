@@ -80,9 +80,10 @@ window.KP = window.KP || {};
       this._bindBtn(this.btnDash, 'dash');
       this._bindCtx();
 
-      // Gesture: tap top-left HP / Haldi flask area on canvas to drink Haldi (H)
+      // Gesture: tap top-left HP / Haldi flask area on canvas to drink Haldi (H) — TOUCH ONLY so PC mouse never switches to touch mode!
       if (game.canvas) {
         game.canvas.addEventListener('pointerdown', function (e) {
+          if (e.pointerType !== 'touch') return;
           if (game.mode !== 'play') return;
           var pos = KP.domUI ? KP.domUI.toLogical(e.clientX, e.clientY) : null;
           if (!pos) return;

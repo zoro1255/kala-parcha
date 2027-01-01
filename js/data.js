@@ -12,7 +12,9 @@ window.KP = window.KP || {};
     { id: 'healCharges', name: 'Extra Haldi Vial', max: 2, costs: [100, 220], desc: '+1 Haldi flask charge per tapri.' },
     { id: 'karmaGain', name: 'Baksheesh Ledger', max: 1, costs: [120], desc: '+25% karma from all kills & seals.' },
     { id: 'maxHp', name: 'Iron Chai Kettle', max: 1, costs: [130], desc: '+30 max HP.' },
-    { id: 'shadowSense', name: 'Torn-Edge Sense', max: 1, costs: [150], desc: '+25ms perfect parry + bonus echo karma.' }
+    { id: 'shadowSense', name: 'Torn-Edge Sense', max: 1, costs: [150], desc: '+25ms perfect parry + bonus echo karma.' },
+    { id: 'railGrip', name: 'Brass Coupler Strap', max: 2, costs: [135, 240], desc: '+15% dash speed & air-dash distance.' },
+    { id: 'chainSense', name: 'Pocket Timetable', max: 1, costs: [145], desc: '+120ms red-flash unparryable warning.' }
   ];
 
   KP.TOTKAS = [
@@ -21,10 +23,34 @@ window.KP = window.KP || {};
     { id: 'kalava', name: 'Kalava Thread', desc: '+20% karma gain from defeated enemies.', loc: 'Sunken Bazaar (Rangoli shrine)' },
     { id: 'tatkal_token', name: 'Tatkal Token', desc: '+1 bonus Thappa seal on every perfect parry.', loc: 'Tribunal (Token Queue Serpent)' },
     { id: 'duplicate_seal', name: 'Duplicate Seal', desc: 'CANCELLED blasts splash 35% dmg to other foes.', loc: 'Tribunal (Notary Twins)' },
-    { id: 'fuse_wire', name: 'Fuse Wire', desc: 'Parries jolt attackers for 14 bonus spark dmg.', loc: 'Tribunal (Power-Cut Lineman)' },
+    { id: 'fuse_wire', name: 'Fuse Wire', desc: 'Parries jolt attackers for 14 bonus spark dmg.', loc: 'Night Train Engine (Power-Cut Lineman)' },
     { id: 'cement_sole', name: 'Cemented Sole', desc: 'Shrugs off knockback (-45%) on incoming hits.', loc: 'Tribunal (Builder Bhai)' },
     { id: 'grace_chit', name: 'Grace-Mark Chit', desc: '5+ seal CANCELLED detonation restores +15 HP.', loc: 'Tribunal (Exam Invigilator)' },
-    { id: 'pralaya_seal', name: 'Pralaya Seal', desc: 'No +1 yr ink whiff penalty; +20% stamp burst.', loc: 'Secret Audit (Pralaya 100+ YRS)' }
+    { id: 'pralaya_seal', name: 'Pralaya Seal', desc: 'No +1 yr ink whiff penalty; +20% stamp burst.', loc: 'Secret Audit (Pralaya 100+ YRS)' },
+    { id: 'brass_whistle', name: "Guard's Whistle", desc: 'Faster jab recovery (-18% attack duration).', loc: 'Night Train (AC Coach pull-chains)' }
+  ];
+
+  KP.MAP_ROOMS = [
+    { key: 'bazaar:tapri', area: 'Sunken Bazaar', label: 'Tapri #04', tapri: { tx: 125, ty: 268 } },
+    { key: 'bazaar:gully', area: 'Sunken Bazaar', label: 'Rangoli Gully' },
+    { key: 'sarkari:lobby', area: 'Sarkari Underworld', label: 'Office Lobby', tapri: { tx: 112, ty: 268 } },
+    { key: 'sarkari:yaksha', area: 'Sarkari Underworld', label: 'Audit Gate (Yaksha)', boss: 'yaksha' },
+    { key: 'stepwell:baoli', area: 'Stepwell Depths', label: 'Baoli Depths', tapri: { tx: 110, ty: 268 } },
+    { key: 'stepwell:chappali', area: 'Stepwell Depths', label: 'Echo Court (Chappali)', boss: 'chappali' },
+    { key: 'train:platform', area: 'Night Train', label: 'Platform 00', tapri: { tx: 132, ty: 268 } },
+    { key: 'train:sleeper', area: 'Night Train', label: 'Sleeper Coach S-4' },
+    { key: 'train:pantry', area: 'Night Train', label: 'Pantry Car' },
+    { key: 'train:ac', area: 'Night Train', label: 'AC Blackout Coach' },
+    { key: 'train:roof', area: 'Night Train', label: 'Coupled Roof Run' },
+    { key: 'train:engine', area: 'Night Train', label: 'Engine Cab (Lineman)', boss: 'power_lineman' },
+    { key: 'annex:hall', area: 'Tribunal', label: 'Tribunal Wing', tapri: { tx: 112, ty: 268 } },
+    { key: 'annex:serpent', area: 'Tribunal', label: 'Token Serpent', boss: 'token_serpent' },
+    { key: 'annex:twins', area: 'Tribunal', label: 'Notary Twins', boss: 'notary_twins' },
+    { key: 'annex:builder', area: 'Tribunal', label: 'Builder Bhai', boss: 'builder_bhai' },
+    { key: 'annex:invigilator', area: 'Tribunal', label: 'Exam Invigilator', boss: 'exam_invigilator' },
+    { key: 'annex:auditor', area: 'Tribunal', label: 'Pralaya Auditor (Secret)', boss: 'pralaya_auditor' },
+    { key: 'roof:gate', area: 'Roof', label: 'Roof Bridge', tapri: { tx: 120, ty: 268 } },
+    { key: 'roof:kaga', area: 'Roof', label: 'Shadow Court (Kaga)', boss: 'kaga' }
   ];
 
   KP.BOSS_NAMES = {
@@ -71,6 +97,7 @@ window.KP = window.KP || {};
         ],
         doors: [
           { x: 30, y: 236, w: 42, h: 64, to: 'roof:gate', tx: 80, ty: 268, label: 'ROOF GATE', reqBosses: ['yaksha', 'chappali'] },
+          { x: 778, y: 236, w: 44, h: 64, to: 'train:platform', tx: 82, ty: 268, label: 'PLATFORM 00' },
           { x: 902, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 76, ty: 268, label: 'GULLY →' }
         ],
         enemies: [
@@ -348,7 +375,7 @@ window.KP = window.KP || {};
           { x: 22, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 785, ty: 268, label: '← GULLY' },
           { x: 242, y: 174, w: 44, h: 64, to: 'annex:serpent', tx: 76, ty: 268, label: bosses.token_serpent ? 'SERPENT ✓' : 'TOKEN SERPENT' },
           { x: 444, y: 174, w: 44, h: 64, to: 'annex:twins', tx: 76, ty: 268, label: bosses.notary_twins ? 'TWINS ✓' : 'NOTARY TWINS' },
-          { x: 646, y: 174, w: 44, h: 64, to: 'annex:lineman', tx: 76, ty: 268, label: bosses.power_lineman ? 'LINEMAN ✓' : 'LINEMAN' },
+          { x: 646, y: 174, w: 44, h: 64, to: 'train:engine', tx: 76, ty: 268, label: bosses.power_lineman ? 'LINEMAN ✓' : 'TRAIN ENGINE' },
           { x: 342, y: 236, w: 44, h: 64, to: 'annex:builder', tx: 76, ty: 268, label: bosses.builder_bhai ? 'BUILDER ✓' : 'BUILDER BHAI' },
           { x: 546, y: 236, w: 44, h: 64, to: 'annex:invigilator', tx: 76, ty: 268, label: bosses.exam_invigilator ? 'EXAM ✓' : 'INVIGILATOR' },
           {
@@ -400,22 +427,198 @@ window.KP = window.KP || {};
       };
     }
 
-    if (roomKey === 'annex:lineman') {
+    // ==================== PHASE 4 — AREA 1: NIGHT TRAIN (6 rooms) ====================
+    if (roomKey === 'train:platform') {
       return {
-        area: 'stepwell', indoor: true, interiorKind: 'substation',
-        name: 'Substation — Power-Cut',
-        width: 640, bossRoom: 'power_lineman',
+        area: 'train',
+        name: age >= 100 ? 'Platform 00 — Ghost Mail' : 'Night Train — Platform 00',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 260, y: 238, w: 150, h: 12 },
+          { x: 520, y: 204, w: 120, h: 12 }
+        ],
+        tapri: { x: 132, y: 300 },
+        npcs: [
+          { id: 'station_master', name: age >= 80 ? 'Station Master (Shade)' : 'Station Master Rao', x: 224, y: 300 }
+        ],
+        doors: [
+          { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:tapri', tx: 778, ty: 268, label: '← TAPRI' },
+          {
+            x: 558, y: 140, w: 44, h: 64, to: 'train:engine', tx: 520, ty: 268,
+            label: p.trainShortcut ? 'CAB SHORTCUT' : 'LOCKED HATCH',
+            locked: !p.trainShortcut
+          },
+          { x: 896, y: 236, w: 46, h: 64, to: 'train:sleeper', tx: 76, ty: 268, label: 'COACH S-4 →' }
+        ],
+        enemies: [
+          { id: 50, type: 'tt_inspector', x: 640, y: 258, patrol: [480, 840] },
+          { id: 51, type: 'crow_scout', x: 760, y: 168, patrol: [540, 860] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 98, text: age >= 100 ? '00:00 PRALAYA EXPRESS' : '00:00 TATKAL MAIL — ON TIME: NEVER' }
+        ]
+      };
+    }
+
+    if (roomKey === 'train:sleeper') {
+      return {
+        area: 'train',
+        indoor: true,
+        interiorKind: 'train_car',
+        name: 'Sleeper Coach S-4',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 238, w: 120, h: 12, label: 'LOWER BERTH' },
+          { x: 350, y: 186, w: 120, h: 12, label: 'MIDDLE BERTH' },
+          { x: 540, y: 238, w: 120, h: 12, label: 'BERTH 42' },
+          { x: 710, y: 186, w: 120, h: 12, label: 'UPPER RACK' }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'train:platform', tx: 856, ty: 268, label: '← PLATFORM' },
+          { x: 896, y: 236, w: 44, h: 64, to: 'train:pantry', tx: 76, ty: 268, label: 'PANTRY →' }
+        ],
+        enemies: [
+          { id: 52, type: 'tt_inspector', x: 340, y: 258, patrol: [200, 560] },
+          { id: 53, type: 'stamp_clerk', x: 640, y: 264, patrol: [500, 820] },
+          { id: 54, type: 'tt_inspector', x: 760, y: 144, patrol: [710, 820] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 94, text: 'WAITLIST RAC-99  •  NO STANDING' }
+        ]
+      };
+    }
+
+    if (roomKey === 'train:pantry') {
+      return {
+        area: 'train',
+        indoor: true,
+        interiorKind: 'train_car',
+        name: 'Pantry Car — Kettles',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 160, y: 238, w: 120, h: 12 },
+          { x: 330, y: 204, w: 180, h: 12, label: 'GALLEY COUNTER' },
+          { x: 560, y: 238, w: 120, h: 12 },
+          { x: 720, y: 196, w: 110, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'train:sleeper', tx: 856, ty: 268, label: '← SLEEPER' },
+          { x: 896, y: 236, w: 44, h: 64, to: 'train:ac', tx: 76, ty: 268, label: 'AC COACH →' }
+        ],
+        enemies: [
+          { id: 55, type: 'auntie', x: 410, y: 260, patrol: [260, 560] },
+          { id: 56, type: 'tt_inspector', x: 690, y: 258, patrol: [540, 840] },
+          { id: 57, type: 'crow_scout', x: 540, y: 146, patrol: [300, 780] }
+        ],
+        pickups: !save.flags.berthPassFound ? [
+          { id: 'quest_berth_pass', kind: 'quest', questId: 'berthPass', x: 420, y: 180, label: 'STAMPED BERTH PASS' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 480, y: 94, text: 'BOILING WATER ONLY  •  RS. 15' }
+        ]
+      };
+    }
+
+    if (roomKey === 'train:ac') {
+      return {
+        area: 'train',
+        indoor: true,
+        interiorKind: 'train_car',
+        name: 'AC First-Class — Blackout',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 236, w: 120, h: 12 },
+          { x: 400, y: 204, w: 140, h: 12 },
+          { x: 630, y: 236, w: 120, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'train:pantry', tx: 856, ty: 268, label: '← PANTRY' },
+          {
+            x: 894, y: 236, w: 46, h: 64, to: 'train:roof', tx: 76, ty: 268,
+            label: p.trainChainSolved ? 'ROOF HATCH →' : 'CHAIN LOCKED',
+            locked: !p.trainChainSolved
+          }
+        ],
+        trainChains: [
+          { id: 1, x: 240, y: 236, label: 'CHAIN 1' },
+          { id: 2, x: 470, y: 204, label: 'CHAIN 2' },
+          { id: 3, x: 690, y: 236, label: 'CHAIN 3' }
+        ],
+        enemies: [
+          { id: 58, type: 'tt_inspector', x: 380, y: 258, patrol: [220, 620] },
+          { id: 59, type: 'vetal', x: 760, y: 266, patrol: [620, 860] }
+        ],
+        pickups: p.trainChainSolved && save.foundTotkas.indexOf('brass_whistle') < 0 ? [
+          { id: 'totka_whistle', kind: 'totka', totkaId: 'brass_whistle', x: 470, y: 178, label: "GUARD'S WHISTLE" }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: p.trainChainSolved ? 'EMERGENCY STOP RELEASED' : 'PULL CHAINS: 3 → 1 → 2' }
+        ]
+      };
+    }
+
+    if (roomKey === 'train:roof') {
+      return {
+        area: 'train',
+        indoor: false,
+        name: 'Coupled Roof Run',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 238, w: 150, h: 12, label: 'CAR A ROOF' },
+          { x: 400, y: 218, w: 150, h: 12, label: 'CAR B ROOF' },
+          { x: 630, y: 238, w: 160, h: 12, label: 'LOCO TENDER' }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'train:ac', tx: 854, ty: 268, label: '← AC COACH' },
+          { x: 896, y: 236, w: 44, h: 64, to: 'train:engine', tx: 76, ty: 268, label: 'ENGINE CAB →' }
+        ],
+        enemies: [
+          { id: 60, type: 'crow_scout', x: 320, y: 168, patrol: [140, 560] },
+          { id: 61, type: 'tt_inspector', x: 510, y: 176, patrol: [400, 540] },
+          { id: 62, type: 'crow_scout', x: 740, y: 162, patrol: [560, 880] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'MIND THE OVERHEAD WIRE!' }
+        ]
+      };
+    }
+
+    if (roomKey === 'train:engine') {
+      return {
+        area: 'train',
+        indoor: true,
+        interiorKind: 'substation',
+        name: 'Engine Cab — Power-Cut',
+        width: 640,
+        bossRoom: 'power_lineman',
         solids: [
           { x: 0, y: 300, w: 640, h: 60 },
           { x: 112, y: 236, w: 100, h: 12 },
           { x: 428, y: 236, w: 100, h: 12 }
         ],
         doors: [
-          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 666, ty: 206, label: '← TRIBUNAL', bossLock: 'power_lineman' }
+          { x: 22, y: 236, w: 42, h: 64, to: 'train:roof', tx: 856, ty: 268, label: '← ROOF', bossLock: 'power_lineman' },
+          {
+            x: 566, y: 236, w: 46, h: 64, to: 'train:platform', tx: 558, ty: 172,
+            label: p.trainShortcut ? '← PLATFORM 00' : 'SHORTCUT [LOCKED]',
+            locked: !p.trainShortcut,
+            bossLock: 'power_lineman'
+          }
         ],
         enemies: [],
-        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.power_lineman ? 'POWER RESTORED' : 'LOAD SHEDDING ZONE' }]
+        props: [
+          { kind: 'banner', x: 320, y: 96, text: bosses.power_lineman ? 'POWER & RAIL-DASH RESTORED' : 'LOAD SHEDDING CAB' }
+        ]
       };
+    }
+
+    if (roomKey === 'annex:lineman') {
+      return KP.getRoomDef('train:engine', save);
     }
 
     if (roomKey === 'annex:builder') {
@@ -551,6 +754,38 @@ window.KP = window.KP || {};
       return {
         lines: [
           { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Sarkari Door clears after 30 years — adjournments, Tatkal-skip, or the upper-shelf lever!' }
+        ]
+      };
+    }
+
+    if (npcId === 'station_master') {
+      var q = save.quests ? save.quests.ticketLedger : 0;
+      if (q === 2) {
+        return {
+          questTurnIn: 'ticketLedger',
+          lines: [
+            { who: 'station_master', name: age >= 80 ? 'STATION MASTER (SHADE)' : 'STATION MASTER RAO', tone: 320,
+              text: age >= 100
+                ? 'A century overdue and you STILL brought the Stamped Berth Pass! Take 320 karma — and I\'ll unseal the Pralaya Audit chamber in the Tribunal!'
+                : (age >= 40
+                  ? 'Forty years late, beta... still, my ledger accepts valid ink! Take 220 karma for your trouble.'
+                  : 'Right on time! Stamped Berth Pass logged. Here is 140 karma — pull emergency chains 3 → 1 → 2 inside the AC Coach!') }
+          ]
+        };
+      }
+      if (q >= 3) {
+        return {
+          lines: [
+            { who: 'station_master', name: age >= 80 ? 'STATION MASTER (SHADE)' : 'STATION MASTER RAO', tone: 320,
+              text: age >= 100 ? 'Pralaya Express boarding never stops. Check the Tribunal right wing — the Auditor awaits!' : 'Engine Cab shortcut unlocked once Power-Cut Lineman yields. Mind the glare in the dark!' }
+          ]
+        };
+      }
+      return {
+        questStart: 'ticketLedger',
+        lines: [
+          { who: 'station_master', name: age >= 80 ? 'STATION MASTER (SHADE)' : 'STATION MASTER RAO', tone: 320,
+            text: age >= 40 ? 'You missed the 1996 Night Mail by decades! Bring my Stamped Berth Pass from the Pantry Car — the older your file, the higher the late-fee bounty.' : 'Ticket Examiner TTEs locked the AC Coach. Bring my Stamped Berth Pass from the Pantry Car for a bounty! (Chain order: 3 → 1 → 2.)' }
         ]
       };
     }

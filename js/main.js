@@ -258,6 +258,24 @@ window.KP = window.KP || {};
       dlg.choiceIdx = 0;
       if (dlg.index >= dlg.lines.length) {
         this.dialogue = null;
+        if (dlg.questStart === 'ticketLedger' && this.save.quests && this.save.quests.ticketLedger < 1) {
+          this.save.quests.ticketLedger = this.save.flags.berthPassFound ? 2 : 1;
+          this.showBanner('QUEST: LOST TICKET LEDGER STARTED');
+          KP.persistSave(this.save);
+        }
+        if (dlg.questTurnIn === 'ticketLedger' && this.save.quests && this.save.quests.ticketLedger === 2) {
+          this.save.quests.ticketLedger = 3;
+          var bounty = this.save.age >= 100 ? 320 : (this.save.age >= 40 ? 220 : 140);
+          this.addKarma(bounty);
+          if (this.save.age >= 100) {
+            this.save.flags.secretAuditFound = true;
+            this.showBanner('QUEST DONE +' + bounty + 'K • AUDIT CHAMBER UNSEALED!');
+          } else {
+            this.showBanner('QUEST COMPLETE: +' + bounty + ' KARMA!');
+          }
+          KP.audio.playUpgrade();
+          KP.persistSave(this.save);
+        }
         if (dlg.openShop) {
           this.mode = 'shop';
           this.menuIdx = 0;
@@ -465,7 +483,9 @@ window.KP = window.KP || {};
         shown: 0,
         blipCount: 0,
         choiceIdx: 0,
-        openShop: !!dlg.openShop
+        openShop: !!dlg.openShop,
+        questStart: dlg.questStart || null,
+        questTurnIn: dlg.questTurnIn || null
       };
       this.prevMode = 'play';
       this.mode = 'dialogue';
@@ -590,7 +610,15 @@ window.KP = window.KP || {};
       } else if (bossId === 'notary_twins') {
         this._grantTotka('duplicate_seal', 'REWARD: DUPLICATE SEAL (35% SPLASH)!');
       } else if (bossId === 'power_lineman') {
-        this._grantTotka('fuse_wire', 'REWARD: FUSE WIRE (PARRY SPARK)!');
+        this.save.railDash = true;
+        this.save.puzzles.trainShortcut = true;
+        for (var sd = 0; sd < (this.room.doors || []).length; sd++) {
+          if (this.room.doors[sd].to === 'train:platform') {
+            this.room.doors[sd].locked = false;
+            this.room.doors[sd].label = '← PLATFORM 00';
+          }
+        }
+        this._grantTotka('fuse_wire', 'UNLOCKED: RAIL-DASH + CAB SHORTCUT + FUSE WIRE!');
       } else if (bossId === 'builder_bhai') {
         this._grantTotka('cement_sole', 'REWARD: CEMENTED SOLE (-45% KB)!');
       } else if (bossId === 'exam_invigilator') {
@@ -658,6 +686,24 @@ window.KP = window.KP || {};
       KP.persistSave(this.save);
     },
 
+    openMap: function () {
+      this.mode = 'map';
+      KP.input.clearBuffers();
+      KP.audio.playMenuMove();
+    },
+
+    fastTravel: function (roomKey, tx, ty) {
+      if (!this.save.unlockedRooms[roomKey]) return;
+      if (this.boss && !this.boss.dead) {
+        this.showBanner('CANNOT FAST TRAVEL DURING BOSS FIGHT');
+        this.mode = 'play';
+        return;
+      }
+      this.loadRoom(roomKey, tx, ty);
+      this.mode = 'play';
+      KP.audio.playStationChime();
+    },
+
     findInteractPrompt: function () {
       var p = this.player;
       var px = p.x + p.w / 2;
@@ -695,6 +741,14 @@ window.KP = window.KP || {};
       if (rm.puzzle && rm.puzzle.kind === 'sarkari_lever' && !this.save.puzzles.sarkariLeverUsed && this.save.age < 30 &&
           KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
         return { kind: 'lever', text: tag + ' Pull Audit Time-Skip Lever (+30 yrs)' };
+      }
+      if (rm.trainChains && !this.save.puzzles.trainChainSolved) {
+        for (var tc = 0; tc < rm.trainChains.length; tc++) {
+          var ch = rm.trainChains[tc];
+          if (KP.dist(px, py, ch.x, ch.y - 38) < 42) {
+            return { kind: 'chain', obj: ch, text: tag + ' Pull ' + ch.label };
+          }
+        }
       }
       if (rm.baoliValves && !this.save.puzzles.baoliSolved) {
         for (var v = 0; v < rm.baoliValves.length; v++) {
@@ -736,6 +790,7 @@ window.KP = window.KP || {};
         if (npcId === 'chaiwala') save.flags.metChaiwala = true;
         if (npcId === 'engineer') save.flags.metEngineer = true;
         if (npcId === 'auntie') save.flags.metAuntie = true;
+        if (npcId === 'station_master') save.flags.metStationMaster = true;
         this.startDialogue(dlg);
       } else if (hit.kind === 'bell') {
         this.ringBell();
@@ -751,6 +806,11 @@ window.KP = window.KP || {};
           save.flags.secretCoupon = true;
           this.addKarma(pk.amount);
           this.showBanner('FOUND COUPON: +' + pk.amount + ' KARMA!');
+        } else if (pk.kind === 'quest' && pk.questId === 'berthPass') {
+          save.flags.berthPassFound = true;
+          if (!save.quests) save.quests = { ticketLedger: 0 };
+          save.quests.ticketLedger = 2;
+          this.showBanner('FOUND STAMPED BERTH PASS! RETURN TO RAO');
         }
         KP.audio.playUpgrade();
         this.room.pickups = this.room.pickups.filter(function (x) { return x.id !== pk.id; });
@@ -764,6 +824,39 @@ window.KP = window.KP || {};
           self.loadRoom('sarkari:lobby', self.player.x, self.player.y);
           self.mode = 'play';
         });
+      } else if (hit.kind === 'chain') {
+        var ch = hit.obj;
+        if (!save.puzzles.trainChainOrder) save.puzzles.trainChainOrder = [];
+        var cOrder = save.puzzles.trainChainOrder;
+        var cExp = [3, 1, 2]; // 3 -> 1 -> 2!
+        KP.audio.playBell([392, 523, 659][ch.id - 1]);
+        if (ch.id === cExp[cOrder.length]) {
+          cOrder.push(ch.id);
+          KP.combat.addPop(this, ch.x, ch.y - 68, 'CLICK! ' + cOrder.length + '/3', '#75fff2', 1.0);
+          if (cOrder.length === 3) {
+            save.puzzles.trainChainSolved = true;
+            this.addKarma(110);
+            KP.audio.playUpgrade();
+            this.showBanner("CHAINS RELEASED! ROOF OPEN & GUARD'S WHISTLE!");
+            for (var cd = 0; cd < this.room.doors.length; cd++) {
+              if (this.room.doors[cd].to === 'train:roof') {
+                this.room.doors[cd].locked = false;
+                this.room.doors[cd].label = 'ROOF HATCH →';
+              }
+            }
+            if (save.foundTotkas.indexOf('brass_whistle') < 0) {
+              this.room.pickups = this.room.pickups || [];
+              if (!this.room.pickups.some(function (x) { return x.id === 'totka_whistle'; })) {
+                this.room.pickups.push({ id: 'totka_whistle', kind: 'totka', totkaId: 'brass_whistle', x: 470, y: 178, label: "GUARD'S WHISTLE" });
+              }
+            }
+          }
+        } else {
+          save.puzzles.trainChainOrder = [];
+          KP.audio.playPuzzleTick(false);
+          KP.combat.addPop(this, ch.x, ch.y - 68, 'RESET (TRY 3 → 1 → 2)', '#ff6b6b', 0.85);
+        }
+        KP.persistSave(save);
       } else if (hit.kind === 'valve') {
         var bv = hit.obj;
         KP.audio.playBell(bv.tone);
@@ -1066,6 +1159,13 @@ window.KP = window.KP || {};
       if (this.mode === 'tapri') { this.updateTapriMenu(); return; }
       if (this.mode === 'shop') { this.updateShop(); return; }
       if (this.mode === 'rangoli') { this.updateRangoli(dt); return; }
+      if (this.mode === 'map') {
+        if (KP.input.pressed('map') || KP.input.pressed('pause')) {
+          this.mode = 'play';
+          KP.input.clearBuffers();
+        }
+        return;
+      }
       if (this.mode === 'pause') { this.updatePause(); return; }
       if (this.mode === 'ending') {
         if (this.endingGuard > 0) {
@@ -1083,6 +1183,10 @@ window.KP = window.KP || {};
       }
 
       // Active gameplay mode
+      if (KP.input.pressed('map')) {
+        this.openMap();
+        return;
+      }
       if (KP.input.pressed('pause')) {
         this.prevMode = 'play';
         this.mode = 'pause';
@@ -1163,6 +1267,9 @@ window.KP = window.KP || {};
 
     render: function () {
       var ctx = this.ctx;
+      if (this.canvas && this.canvas.style) {
+        this.canvas.style.cursor = this.mode === 'play' ? 'crosshair' : 'default';
+      }
       if (ctx) {
         ctx.setTransform(this.canvas.width / KP.W, 0, 0, this.canvas.height / KP.H, 0, 0);
         ctx.imageSmoothingEnabled = false;

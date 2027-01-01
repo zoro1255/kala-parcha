@@ -354,6 +354,25 @@ window.KP = window.KP || {};
         ctx.fillStyle = '#998971'; ctx.fillRect(1, -9 + bob, 1, 3);
         px(ctx, -1, -6 + bob, 5, 4, BRASS_LT, INK);
         ctx.fillStyle = VERM; ctx.fillRect(1, -5 + bob, 1, 2);
+      } else if (e.type === 'tt_inspector') {
+        // Railway TTE Ticket Examiner: dark navy railway coat, peaked cap, hole-punch lantern!
+        var tCoat = hf ? PAPER : (aged ? '#243040' : '#1b2b4a');
+        px(ctx, -8, -14, 6, 13, '#171822', INK);
+        px(ctx, 2, -14, 6, 13, '#171822', INK);
+        px(ctx, -10, -30 + bob, 20, 17, tCoat, INK);
+        px(ctx, -10, -30 + bob, 5, 17, '#111a2e');
+        ctx.fillStyle = BRASS;
+        ctx.fillRect(-1, -28 + bob, 3, 13); // brass button row
+        px(ctx, 3, -24 + bob, 5, 4, BRASS_LT, INK); // TTE badge
+        px(ctx, -7, -42 + bob, 14, 12, hf ? PAPER : SKIN, INK);
+        px(ctx, -10, -47 + bob, 20, 6, '#141e33', INK); // peaked railway cap
+        px(ctx, -6, -45 + bob, 12, 2, VERM);
+        px(ctx, 2, -39 + bob, 4, 2, BRASS_LT); // glowing stern eye
+        px(ctx, -1, -34 + bob, 9, 3, aged ? KHADI : INK);
+        // Heavy iron ticket hole-punch & glowing signal lantern
+        var punchSw = e.state === 'attack' ? 9 : (e.state === 'windup' ? -9 : 0);
+        px(ctx, 10, -30 + bob + punchSw, 10, 7, '#6b656e', INK);
+        px(ctx, 14, -27 + bob + punchSw, 4, 4, BRASS_LT);
       }
 
       ctx.restore();
@@ -715,6 +734,16 @@ window.KP = window.KP || {};
         px(ctx, -6, -38 + bob, 12, 12, SKIN, INK);
         px(ctx, -10, -40 + bob, 6, 6, age >= 50 ? KHADI : INK, INK);
         px(ctx, 9, -22 + bob, 5, 9, RUST, INK);
+      } else if (npc.id === 'station_master') {
+        px(ctx, -8, -14, 7, 13, '#1a2230', INK);
+        px(ctx, 1, -14, 7, 13, '#1a2230', INK);
+        px(ctx, -9, -28 + bob, 18, 15, age >= 80 ? '#3a4a54' : KHADI, INK);
+        ctx.fillStyle = VERM; ctx.fillRect(-2, -26 + bob, 4, 10);
+        px(ctx, -6, -40 + bob, 13, 12, age >= 80 ? '#9ab0ad' : SKIN, INK);
+        px(ctx, -10, -45 + bob, 20, 6, '#1c283d', INK);
+        ctx.fillStyle = VERM; ctx.fillRect(-8, -42 + bob, 16, 2);
+        px(ctx, 10, -24 + bob, 6, 10, '#2e2b24', INK);
+        px(ctx, 11, -21 + bob, 4, 5, age >= 100 ? VERM : '#9cf0bd');
       }
       ctx.restore();
     },
@@ -888,6 +917,15 @@ window.KP = window.KP || {};
         px(ctx, 14, 12, 36, 34, '#d9c9b4', VERM);
         px(ctx, 20, 22, 8, 10, VERM); px(ctx, 36, 22, 8, 10, VERM);
         px(ctx, 24, 38, 16, mO ? 5 : 2, INK);
+      } else if (who === 'station_master') {
+        px(ctx, 6, 46, 52, 18, age >= 80 ? '#3a4a54' : KHADI, INK);
+        px(ctx, 28, 46, 8, 18, VERM);
+        px(ctx, 16, 18, 32, 28, age >= 80 ? '#9ab0ad' : SKIN, INK);
+        px(ctx, 10, 8, 44, 11, '#1c283d', INK);
+        ctx.fillStyle = VERM; ctx.fillRect(10, 15, 44, 3);
+        px(ctx, 22, 27, 6, 4, PAPER, INK); px(ctx, 36, 27, 6, 4, PAPER, INK);
+        px(ctx, 24, 28, 2, 2, INK); px(ctx, 38, 28, 2, 2, INK);
+        px(ctx, 26, 38, 12, mO ? 4 : 2, '#3b1518');
       } else {
         px(ctx, 12, 34, 6, 20, '#362c38', INK);
         px(ctx, 16, 22, 28, 20, KHADI_DK, INK);
