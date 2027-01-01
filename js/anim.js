@@ -42,10 +42,16 @@ window.KP = window.KP || {};
     enemy_crow:         { file: 'assets/sprites/enemy_crow.png',         cw: 96,  ch: 80,  frames: 4, cols: 4, fps: 10, loop: true,  ax: 48, ay: 56,  scale: 0.5, enabled: false },
 
     // Boss drop-in slots (wired inside drawBoss!)
-    boss_yaksha:        { file: 'assets/sprites/boss_yaksha.png',        cw: 176, ch: 176, frames: 8, cols: 4, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
-    boss_yaksha_attack: { file: 'assets/sprites/boss_yaksha_attack.png', cw: 176, ch: 176, frames: 6, cols: 6, fps: 12, loop: false, ax: 88, ay: 164, scale: 0.5, hitStart: 3, hitEnd: 4, enabled: false },
-    boss_chappali:      { file: 'assets/sprites/boss_chappali.png',      cw: 176, ch: 176, frames: 8, cols: 4, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
-    boss_kaga:          { file: 'assets/sprites/boss_kaga.png',          cw: 192, ch: 192, frames: 10, cols: 5, fps: 8, loop: true,  ax: 96, ay: 178, scale: 0.5, enabled: false },
+    boss_yaksha:           { file: 'assets/sprites/boss_yaksha.png',           cw: 176, ch: 176, frames: 8,  cols: 4, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
+    boss_yaksha_attack:    { file: 'assets/sprites/boss_yaksha_attack.png',    cw: 176, ch: 176, frames: 6,  cols: 6, fps: 12, loop: false, ax: 88, ay: 164, scale: 0.5, hitStart: 3, hitEnd: 4, enabled: false },
+    boss_chappali:         { file: 'assets/sprites/boss_chappali.png',         cw: 176, ch: 176, frames: 8,  cols: 4, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
+    boss_kaga:             { file: 'assets/sprites/boss_kaga.png',             cw: 192, ch: 192, frames: 10, cols: 5, fps: 8,  loop: true,  ax: 96, ay: 178, scale: 0.5, enabled: false },
+    boss_token_serpent:    { file: 'assets/sprites/boss_token_serpent.png',    cw: 176, ch: 176, frames: 6,  cols: 6, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
+    boss_notary_twins:     { file: 'assets/sprites/boss_notary_twins.png',     cw: 160, ch: 160, frames: 6,  cols: 6, fps: 8,  loop: true,  ax: 80, ay: 148, scale: 0.5, enabled: false },
+    boss_power_lineman:    { file: 'assets/sprites/boss_power_lineman.png',    cw: 176, ch: 176, frames: 6,  cols: 6, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
+    boss_builder_bhai:     { file: 'assets/sprites/boss_builder_bhai.png',     cw: 192, ch: 192, frames: 6,  cols: 6, fps: 8,  loop: true,  ax: 96, ay: 178, scale: 0.5, enabled: false },
+    boss_exam_invigilator: { file: 'assets/sprites/boss_exam_invigilator.png', cw: 176, ch: 176, frames: 6,  cols: 6, fps: 8,  loop: true,  ax: 88, ay: 164, scale: 0.5, enabled: false },
+    boss_pralaya_auditor:  { file: 'assets/sprites/boss_pralaya_auditor.png',  cw: 192, ch: 192, frames: 8,  cols: 4, fps: 8,  loop: true,  ax: 96, ay: 178, scale: 0.5, enabled: false },
 
     // VFX — GothicVania Church Pack (CC0, Ansimuz — art only, cropped to 7 pure flame frames!)
     fx_death:    { file: 'assets/sprites/fx_death.png',    cw: 81, ch: 66, frames: 7, cols: 7, fps: 14, loop: false, ax: 40, ay: 56, scale: 0.9, enabled: true },

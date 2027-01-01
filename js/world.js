@@ -167,6 +167,33 @@ window.KP = window.KP || {};
             }
           }
         }
+      } else if (kind === 'substation') {
+        // Power-Cut Substation interior: transformer breaker panels, coiled cables, emergency red bulb!
+        for (var tx = 36; tx < KP.W; tx += 196) {
+          pxRect(ctx, tx, 94, 72, 206, '#1f2830', '#0a0d12');
+          pxRect(ctx, tx + 10, 112, 52, 34, '#141a21', '#384652');
+          ctx.fillStyle = '#d9b54a'; ctx.fillRect(tx + 18, 124, 10, 4); ctx.fillRect(tx + 36, 124, 10, 4);
+          ctx.fillStyle = '#c8282b'; ctx.fillRect(tx + 54, 116, 4, 4);
+          for (var swi = 0; swi < 4; swi++) pxRect(ctx, tx + 14 + swi * 12, 166, 6, 18, '#3d4d59', '#0a0d12');
+        }
+        // Overhead high-voltage cables
+        ctx.strokeStyle = '#0e0a14'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(0, 44); ctx.quadraticCurveTo(320, 74, 640, 42); ctx.stroke();
+        pxRect(ctx, 314, 24, 12, 14, '#3d1518', '#0e0a14');
+        ctx.fillStyle = '#ff4d5a'; ctx.fillRect(317, 38, 6, 4);
+      } else if (kind === 'exam') {
+        // Exam Hall interior: dusty chalkboard, benches, ceiling fans!
+        pxRect(ctx, 136, 62, 368, 118, '#172b24', '#4e3326');
+        ctx.fillStyle = 'rgba(239,226,198,0.52)';
+        ctx.font = 'bold 9px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('SILENCE — STRIKE ONLY WHEN BACK TURNED', 320, 104);
+        ctx.fillText('CASE: NO COPYING  |  TIME: 100 YRS', 320, 128);
+        for (var dx = 64; dx < KP.W; dx += 180) {
+          pxRect(ctx, dx, 252, 68, 48, '#2b2019', '#0e0a14');
+          ctx.fillStyle = '#4e3326'; ctx.fillRect(dx, 250, 68, 4);
+          ctx.fillStyle = '#140f0e'; ctx.fillRect(dx + 6, 22, 4, 28); ctx.fillRect(dx - 16, 48, 48, 3);
+        }
       } else {
         // Echo Court Interior (Chappali): grand dark grievance court w/ statue plinths, altar & crimson banners!
         if (winImg) ctx.drawImage(winImg, 240, 36, 160, 192);
@@ -214,9 +241,9 @@ window.KP = window.KP || {};
         ctx.fillRect(sx, sy, st % 5 === 0 ? 2 : 1, st % 5 === 0 ? 2 : 1);
       }
 
-      // True-path crisp pixel crescent moon / Pralaya seal
-      var mx = Math.round(moonXOverride !== undefined ? moonXOverride : (328 - camX * 0.05));
-      var my = Math.round(moonXOverride !== undefined ? 58 : 74);
+      // True-path crisp pixel crescent moon / Pralaya seal (shifts clear of boss HP bars!)
+      var mx = Math.round(moonXOverride !== undefined ? moonXOverride : (room.bossRoom ? 548 : (328 - camX * 0.05)));
+      var my = Math.round(moonXOverride !== undefined ? 58 : (room.bossRoom ? 114 : 74));
       var mR = age >= 100 ? 28 : 23;
       var mAng = 0.24 * Math.PI;
       var mCx = age >= 100 ? mR * 0.42 : -mR * 0.04;
@@ -379,6 +406,16 @@ window.KP = window.KP || {};
           ctx.fillRect(so.x + 6, so.y + so.h, 3, 10);
           ctx.fillRect(so.x + so.w - 9, so.y + so.h, 3, 10);
         }
+        // Builder Bhai demolition hazard warning stripes on targeted slab!
+        if (so.breakable && game.boss && game.boss.bossId === 'builder_bhai' && game.boss.demoTargetSlab === so.slabId && game.boss.demoWarnTimer > 0) {
+          var flash = Math.floor(t * 18) % 2 === 0;
+          ctx.fillStyle = flash ? 'rgba(255, 58, 68, 0.85)' : 'rgba(242, 200, 107, 0.8)';
+          for (var hx = so.x; hx < so.x + so.w; hx += 12) {
+            ctx.fillRect(hx, so.y - 3, 6, so.h + 6);
+          }
+          ctx.fillStyle = '#fff2b2'; ctx.font = 'bold 7.5px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText('BREAK! ' + game.boss.demoWarnTimer.toFixed(1) + 's', so.x + so.w / 2, so.y - 7);
+        }
         if (so.label) {
           ctx.fillStyle = PAPER;
           ctx.font = 'bold 7px "Courier New", monospace';
@@ -523,7 +560,7 @@ window.KP = window.KP || {};
         var tw = Math.ceil(ctx.measureText(game.promptText).width + 14);
         var ppx = game.player.x + game.player.w / 2;
         var boxX = KP.clamp(Math.round(ppx - tw / 2), Math.round(camX) + 8, Math.round(camX) + KP.W - tw - 8);
-        var ppy = Math.round(game.player.y - 24);
+        var ppy = Math.round(game.player.y - 34);
         pxRect(ctx, boxX, ppy - 12, tw, 15, 'rgba(20, 16, 29, 0.94)', BRASS);
         ctx.fillStyle = PAPER; ctx.textAlign = 'center';
         ctx.fillText(game.promptText, boxX + tw / 2, ppy - 2);

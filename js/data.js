@@ -18,13 +18,25 @@ window.KP = window.KP || {};
   KP.TOTKAS = [
     { id: 'nimbu_mirchi', name: 'Nimbu-Mirchi', desc: 'Thorns reflect 18 dmg when hit or parrying.', loc: 'Stepwell Depths (Baoli basin)' },
     { id: 'nazar_battu', name: 'Nazar Battu', desc: 'Reduces unparryable red-flash damage by 35%.', loc: 'Sarkari Underworld (high shelf)' },
-    { id: 'kalava', name: 'Kalava Thread', desc: '+20% karma gain from defeated enemies.', loc: 'Sunken Bazaar (Rangoli shrine)' }
+    { id: 'kalava', name: 'Kalava Thread', desc: '+20% karma gain from defeated enemies.', loc: 'Sunken Bazaar (Rangoli shrine)' },
+    { id: 'tatkal_token', name: 'Tatkal Token', desc: '+1 bonus Thappa seal on every perfect parry.', loc: 'Tribunal (Token Queue Serpent)' },
+    { id: 'duplicate_seal', name: 'Duplicate Seal', desc: 'CANCELLED blasts splash 35% dmg to other foes.', loc: 'Tribunal (Notary Twins)' },
+    { id: 'fuse_wire', name: 'Fuse Wire', desc: 'Parries jolt attackers for 14 bonus spark dmg.', loc: 'Tribunal (Power-Cut Lineman)' },
+    { id: 'cement_sole', name: 'Cemented Sole', desc: 'Shrugs off knockback (-45%) on incoming hits.', loc: 'Tribunal (Builder Bhai)' },
+    { id: 'grace_chit', name: 'Grace-Mark Chit', desc: '5+ seal CANCELLED detonation restores +15 HP.', loc: 'Tribunal (Exam Invigilator)' },
+    { id: 'pralaya_seal', name: 'Pralaya Seal', desc: 'No +1 yr ink whiff penalty; +20% stamp burst.', loc: 'Secret Audit (Pralaya 100+ YRS)' }
   ];
 
   KP.BOSS_NAMES = {
     yaksha: 'GATE-INSPECTOR YAKSHA',
     chappali: 'CHAPPALI, SLIPPER RAKSHASI',
-    kaga: 'KAGA, THE COLLECTOR'
+    kaga: 'KAGA, THE COLLECTOR',
+    token_serpent: 'TOKEN QUEUE SERPENT',
+    notary_twins: 'NOTARY TWINS',
+    power_lineman: 'POWER-CUT LINEMAN',
+    builder_bhai: 'BUILDER BHAI',
+    exam_invigilator: 'EXAM INVIGILATOR',
+    pralaya_auditor: 'PRALAYA AUDITOR'
   };
 
   // Rooms builder — evaluated with current `save` so decade geometry physically changes!
@@ -98,6 +110,7 @@ window.KP = window.KP || {};
           doors: [
             { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:tapri', tx: 860, ty: 268, label: '← TAPRI' },
             { x: 465, y: 236, w: 44, h: 64, to: 'stepwell:baoli', tx: 76, ty: 268, label: 'STEPWELL ↓' },
+            { x: 785, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 82, ty: 268, label: 'TRIBUNAL' },
             { x: 900, y: 236, w: 42, h: 64, to: 'sarkari:lobby', tx: 76, ty: 268, label: 'SARKARI →' }
           ],
           enemies: [
@@ -316,6 +329,152 @@ window.KP = window.KP || {};
       };
     }
 
+    if (roomKey === 'annex:hall') {
+      var auditOpen = age >= 100 || !!save.flags.secretAuditFound;
+      return {
+        area: 'sarkari',
+        indoor: true,
+        interiorKind: 'office',
+        name: age >= 100 ? 'Tribunal — PRALAYA WING' : 'Supplementary Tribunal',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 210, y: 238, w: 120, h: 12 },
+          { x: 410, y: 238, w: 120, h: 12 },
+          { x: 610, y: 238, w: 120, h: 12 }
+        ],
+        tapri: { x: 112, y: 300 },
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 785, ty: 268, label: '← GULLY' },
+          { x: 242, y: 174, w: 44, h: 64, to: 'annex:serpent', tx: 76, ty: 268, label: bosses.token_serpent ? 'SERPENT ✓' : 'TOKEN SERPENT' },
+          { x: 444, y: 174, w: 44, h: 64, to: 'annex:twins', tx: 76, ty: 268, label: bosses.notary_twins ? 'TWINS ✓' : 'NOTARY TWINS' },
+          { x: 646, y: 174, w: 44, h: 64, to: 'annex:lineman', tx: 76, ty: 268, label: bosses.power_lineman ? 'LINEMAN ✓' : 'LINEMAN' },
+          { x: 342, y: 236, w: 44, h: 64, to: 'annex:builder', tx: 76, ty: 268, label: bosses.builder_bhai ? 'BUILDER ✓' : 'BUILDER BHAI' },
+          { x: 546, y: 236, w: 44, h: 64, to: 'annex:invigilator', tx: 76, ty: 268, label: bosses.exam_invigilator ? 'EXAM ✓' : 'INVIGILATOR' },
+          {
+            x: 874, y: 224, w: 54, h: 76, to: 'annex:auditor', tx: 76, ty: 268,
+            label: bosses.pralaya_auditor ? 'AUDITOR ✓' : (auditOpen ? 'AUDIT →' : 'PRALAYA [100Y]'),
+            locked: !auditOpen,
+            secretAuditDoor: true
+          }
+        ],
+        enemies: [],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: auditOpen ? 'SPECIAL AUDIT: ACTIVE' : 'SUPPLEMENTARY DOCKET WING' }
+        ]
+      };
+    }
+
+    if (roomKey === 'annex:serpent') {
+      return {
+        area: 'sarkari', indoor: true, interiorKind: 'office',
+        name: 'Waitlist Hall — Serpent',
+        width: 640, bossRoom: 'token_serpent',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 100, y: 236, w: 112, h: 12 },
+          { x: 428, y: 236, w: 112, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 262, ty: 206, label: '← TRIBUNAL', bossLock: 'token_serpent' }
+        ],
+        enemies: [],
+        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.token_serpent ? 'QUEUE CLEARED' : 'NOW SERVING TOKEN' }]
+      };
+    }
+
+    if (roomKey === 'annex:twins') {
+      return {
+        area: 'sarkari', indoor: true, interiorKind: 'court',
+        name: 'Dual Desk — Notary Twins',
+        width: 640, bossRoom: 'notary_twins',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 248, y: 228, w: 144, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 464, ty: 206, label: '← TRIBUNAL', bossLock: 'notary_twins' }
+        ],
+        enemies: [],
+        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.notary_twins ? 'DUPLICATE APPROVED' : 'DUAL SIGNATURE REQ.' }]
+      };
+    }
+
+    if (roomKey === 'annex:lineman') {
+      return {
+        area: 'stepwell', indoor: true, interiorKind: 'substation',
+        name: 'Substation — Power-Cut',
+        width: 640, bossRoom: 'power_lineman',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 112, y: 236, w: 100, h: 12 },
+          { x: 428, y: 236, w: 100, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 666, ty: 206, label: '← TRIBUNAL', bossLock: 'power_lineman' }
+        ],
+        enemies: [],
+        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.power_lineman ? 'POWER RESTORED' : 'LOAD SHEDDING ZONE' }]
+      };
+    }
+
+    if (roomKey === 'annex:builder') {
+      return {
+        area: 'bazaar', indoor: false,
+        name: 'Overpass — Builder Bhai',
+        width: 640, bossRoom: 'builder_bhai',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 96, y: 236, w: 104, h: 12, breakable: true, slabId: 0 },
+          { x: 268, y: 236, w: 104, h: 12, breakable: true, slabId: 1 },
+          { x: 440, y: 236, w: 104, h: 12, breakable: true, slabId: 2 },
+          { x: 256, y: 174, w: 128, h: 12, breakable: true, slabId: 3 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 364, ty: 268, label: '← TRIBUNAL', bossLock: 'builder_bhai' }
+        ],
+        enemies: [],
+        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.builder_bhai ? 'TENDER CANCELLED' : 'MEN AT DEMOLITION' }]
+      };
+    }
+
+    if (roomKey === 'annex:invigilator') {
+      return {
+        area: 'sarkari', indoor: true, interiorKind: 'exam',
+        name: 'Exam Hall — Invigilator',
+        width: 640, bossRoom: 'exam_invigilator',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 104, y: 234, w: 104, h: 12 },
+          { x: 432, y: 234, w: 104, h: 12 },
+          { x: 268, y: 176, w: 104, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 568, ty: 268, label: '← TRIBUNAL', bossLock: 'exam_invigilator' }
+        ],
+        enemies: [],
+        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.exam_invigilator ? 'PASSED WITH GRACE' : 'EYES ON YOUR PAPER' }]
+      };
+    }
+
+    if (roomKey === 'annex:auditor') {
+      return {
+        area: 'roof', indoor: true, interiorKind: 'court',
+        name: 'SECRET — Pralaya Auditor',
+        width: 640, bossRoom: 'pralaya_auditor',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 96, y: 234, w: 104, h: 12 },
+          { x: 440, y: 234, w: 104, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 830, ty: 268, label: '← TRIBUNAL', bossLock: 'pralaya_auditor' }
+        ],
+        enemies: [],
+        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.pralaya_auditor ? 'AUDIT DISCHARGED' : 'BACKDATED INQUIRY' }]
+      };
+    }
+
     return KP.getRoomDef('bazaar:tapri', save);
   };
 
@@ -416,6 +575,60 @@ window.KP = window.KP || {};
         lines: [
           { who: 'chappali', name: 'GRIEVANCE INSPECTOR CHAPPALI', tone: 460, text: 'Your family\'s lease appeal sat in my flooded Baoli for a century! Every rejected petition becomes a flying chappal!' },
           { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Then stamp my second clearance — I\'m deflecting every last appeal right back at you!' }
+        ]
+      };
+    }
+    if (bossId === 'token_serpent') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'pa', name: 'PATAL PA SYSTEM', tone: 540, text: 'Now serving Queue Token... wait. All tickets have fused into one enraged serpent!' },
+          { who: 'token_serpent', name: 'TOKEN QUEUE SERPENT', tone: 310, text: 'NO CUTTING IN LINE! Strike only the ghost slip whose NUMBER flashes on the counter — break the wrong token and go to the back!' }
+        ]
+      };
+    }
+    if (bossId === 'notary_twins') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'notary_twins', name: 'NOTARY TWINS (A & B)', tone: 380, text: 'One signature means nothing, boy! Drop us BOTH within six seconds — or the other re-notarizes the whole form!' },
+          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Double-carbon stamping it is. Stay close to each other!' }
+        ]
+      };
+    }
+    if (bossId === 'power_lineman') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'power_lineman', name: 'POWER-CUT LINEMAN', tone: 250, text: 'Asking for a stamped receipt? Oops — main breaker tripped! Listen for the wire hum and watch the spark glint in the dark!' },
+          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Good thing K-parry works by ear!' }
+        ]
+      };
+    }
+    if (bossId === 'builder_bhai') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'builder_bhai', name: 'BUILDER BHAI', tone: 200, text: 'Flyover #404 approved in 1998, still zero pillars! Stand on my hollow slabs and I\'ll demolish the floor right under your chappals!' },
+          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Wait until the Inspector hears about this mortar!' }
+        ]
+      };
+    }
+    if (bossId === 'exam_invigilator') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'exam_invigilator', name: 'EXAM INVIGILATOR', tone: 340, text: 'Eyes on your own parchment! I spot one swing while my gaze cone hits you — CAUGHT! Strike only when I turn to the blackboard!' },
+          { who: 'jhingur', name: 'JHINGUR', tone: 470, text: 'Sneak behind the cone, land the backstab, clear the hall!' }
+        ]
+      };
+    }
+    if (bossId === 'pralaya_auditor') {
+      return {
+        chime: true,
+        lines: [
+          { who: 'pa', name: 'PRALAYA PA SYSTEM', tone: 480, text: 'WARNING: Unauthorized century of adjournments detected. Summoning Supreme Backdate Auditor.' },
+          { who: 'pralaya_auditor', name: 'PRALAYA AUDITOR', tone: 190, text: 'You abused Backdated Ink to buy decades. Now every whiffed stamp and stale seal bounces debt straight onto YOUR forehead. Parry to rebut!' }
         ]
       };
     }

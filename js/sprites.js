@@ -502,6 +502,165 @@ window.KP = window.KP || {};
           px(ctx, Math.round(Math.cos(sa) * 34) - 4, -50 + Math.round(Math.sin(sa) * 14), 8, 10, PAPER, INK);
           ctx.fillStyle = VERM; ctx.fillRect(Math.round(Math.cos(sa) * 34) - 2, -46 + Math.round(Math.sin(sa) * 14), 4, 3);
         }
+      } else if (b.bossId === 'token_serpent') {
+        // Multi-segment spectral queue serpent clutching token slips!
+        var coil = Math.round(Math.sin(t * 5) * 4);
+        px(ctx, -28, -22 + bob, 56, 20, '#2a3842', INK);
+        px(ctx, -22, -40 + bob + coil, 44, 22, '#354b54', INK);
+        px(ctx, -16, -64 + bob, 34, 26, hf ? PAPER : '#415d66', INK);
+        // Ghost eyes & brass token jaw
+        px(ctx, -8, -58 + bob, 6, 5, BRASS_LT, INK);
+        px(ctx, 6, -58 + bob, 6, 5, BRASS_LT, INK);
+        px(ctx, -6, -56 + bob, 3, 3, VERM);
+        px(ctx, 8, -56 + bob, 3, 3, VERM);
+        px(ctx, -14, -42 + bob, 28, 6, BRASS, INK);
+        px(ctx, -10, -39 + bob, 20, 3, INK);
+        // Crown ticket stub
+        px(ctx, -10, -76 + bob, 20, 12, PAPER, INK);
+        ctx.save();
+        ctx.scale(b.facing, 1); // keep token number unmirrored!
+        ctx.fillStyle = VERM;
+        ctx.font = 'bold 8px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('#' + (b.targetToken || 1), 0, -67 + bob);
+        ctx.restore();
+      } else if (b.bossId === 'notary_twins') {
+        var isB = b.twinRole === 'B';
+        var robe = hf ? PAPER : (b.downed ? '#382a33' : (isB ? '#243a4d' : '#5e222e'));
+        var kn = b.downed ? 18 : 0;
+        px(ctx, -14, -50 + bob + kn, 28, 48 - Math.floor(kn * 0.6), robe, INK);
+        ctx.fillStyle = BRASS; ctx.fillRect(-12, -32 + bob + kn, 24, 3);
+        px(ctx, -12, -70 + bob + kn, 24, 22, hf ? PAPER : SKIN, INK);
+        px(ctx, -14, -76 + bob + kn, 28, 8, isB ? '#1d2b38' : '#3d151d', INK);
+        // Spectacles / brass badge
+        px(ctx, -8, -63 + bob + kn, 6, 5, PAPER, INK);
+        px(ctx, 2, -63 + bob + kn, 6, 5, PAPER, INK);
+        px(ctx, -6, -61 + bob + kn, 2, 2, b.downed ? '#6e5e3d' : INK);
+        px(ctx, 4, -61 + bob + kn, 2, 2, b.downed ? '#6e5e3d' : INK);
+        // Heavy twin stamp / seal mace
+        var swN = b.state === 'windup' ? -12 : (b.state === 'attack' ? 10 : 0);
+        px(ctx, 16, -46 + bob + kn + swN, 12, 22, isB ? BRASS : VERM, INK);
+        ctx.save();
+        ctx.scale(b.facing, 1); // keep twin letter & countdown unmirrored!
+        ctx.fillStyle = PAPER;
+        ctx.font = 'bold 7px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(isB ? 'B' : 'A', 0, -38 + bob + kn);
+        if (b.downed) {
+          ctx.fillStyle = BRASS_LT;
+          ctx.font = 'bold 8px "Courier New", monospace';
+          ctx.fillText('REVIVE ' + Math.ceil(b.reviveTimer) + 's', 0, -82 + bob + kn);
+        }
+        ctx.restore();
+      } else if (b.bossId === 'power_lineman') {
+        // Heavy yellow-ochre helmeted utility lineman carrying crackling breaker pole!
+        px(ctx, -16, -24, 12, 22, '#1f232c', INK);
+        px(ctx, 4, -24, 12, 22, '#1f232c', INK);
+        px(ctx, -20, -60 + bob, 40, 38, hf ? PAPER : '#2b3b4a', INK);
+        // High-vis reflective vest stripes
+        ctx.fillStyle = '#d9b54a';
+        ctx.fillRect(-19, -46 + bob, 38, 4);
+        ctx.fillRect(-14, -59 + bob, 4, 34);
+        ctx.fillRect(10, -59 + bob, 4, 34);
+        // Head + insulated hardhat + headlamp
+        px(ctx, -13, -78 + bob, 26, 20, hf ? PAPER : SKIN, INK);
+        px(ctx, -16, -86 + bob, 32, 10, '#c9953b', INK);
+        px(ctx, 10, -83 + bob, 6, 5, '#9cf2eb', INK);
+        px(ctx, 2, -71 + bob, 5, 3, INK);
+        // Live wire pole
+        var pLift = b.state === 'windup' ? -14 : (b.state === 'attack' ? 12 : 0);
+        px(ctx, 18, -74 + bob + pLift, 5, 58, '#4a3d33', INK);
+        px(ctx, 14, -80 + bob + pLift, 13, 8, '#75fff2', INK);
+      } else if (b.bossId === 'builder_bhai') {
+        // Sculpted chunky contractor foreman w/ riveted sledgehammer, tool belt, boots & hardhat!
+        var hSw = b.state === 'windup' ? -18 : (b.state === 'attack' ? 14 : -2);
+        // Heavy boots + shin guards
+        px(ctx, -20, -10, 16, 9, '#1f1a18', INK);
+        px(ctx, 4, -10, 16, 9, '#1f1a18', INK);
+        px(ctx, -18, -24, 13, 14, '#362d26', INK);
+        px(ctx, 5, -24, 13, 14, '#362d26', INK);
+        px(ctx, -17, -18, 11, 4, '#594a3d'); // knee pads
+        px(ctx, 6, -18, 11, 4, '#594a3d');
+        // Torso + cel-shaded denim/brick apron + suspenders + brass buckle belt
+        px(ctx, -26, -62 + bob, 52, 40, hf ? PAPER : '#7a4429', INK);
+        px(ctx, -26, -62 + bob, 13, 40, '#4f2918'); // left shadow plane
+        px(ctx, 18, -60 + bob, 6, 36, '#9c5a37'); // right rim highlight
+        px(ctx, -12, -62 + bob, 24, 38, '#b8a98c', INK); // canvas mason apron
+        px(ctx, -12, -62 + bob, 5, 38, '#8a7c63');
+        px(ctx, -16, -62 + bob, 5, 16, '#c9953b'); // left suspender
+        px(ctx, 11, -62 + bob, 5, 16, '#c9953b');  // right suspender
+        px(ctx, -26, -30 + bob, 52, 6, '#2b1c15', INK); // leather tool belt
+        px(ctx, -5, -31 + bob, 10, 8, BRASS, INK);
+        px(ctx, -22, -26 + bob, 9, 10, '#473022', INK); // nail pouch
+        // Shoulders & cuffed forearms
+        px(ctx, -32, -58 + bob, 9, 18, '#59301c', INK);
+        px(ctx, 23, -58 + bob, 10, 18, '#8a4c2f', INK);
+        px(ctx, 23, -46 + bob + Math.round(hSw * 0.25), 11, 9, SKIN, INK); // gripping fist
+        // Head + ears + thick brows + handlebar mustache
+        px(ctx, -19, -78 + bob, 4, 8, SKIN_DK, INK);
+        px(ctx, 15, -78 + bob, 4, 8, SKIN, INK);
+        px(ctx, -15, -84 + bob, 30, 22, hf ? PAPER : SKIN, INK);
+        px(ctx, -15, -84 + bob, 7, 22, SKIN_DK);
+        px(ctx, -10, -77 + bob, 8, 3, INK); px(ctx, 3, -77 + bob, 8, 3, INK); // stern brows
+        px(ctx, -8, -73 + bob, 4, 3, PAPER); px(ctx, 5, -73 + bob, 4, 3, PAPER);
+        px(ctx, -6, -72 + bob, 2, 2, INK); px(ctx, 7, -72 + bob, 2, 2, INK);
+        px(ctx, -2, -72 + bob, 4, 5, SKIN_DK); // nose bridge
+        px(ctx, -11, -67 + bob, 22, 4, INK); // mustache
+        px(ctx, -13, -65 + bob, 5, 4, INK); px(ctx, 8, -65 + bob, 5, 4, INK);
+        // Sculpted domed yellow safety helmet + wide brim + reflective ridge
+        px(ctx, -21, -87 + bob, 42, 5, '#c97e1c', INK);
+        px(ctx, -17, -94 + bob, 34, 8, '#e39e2b', INK);
+        px(ctx, -12, -98 + bob, 24, 5, '#f2be49', INK);
+        px(ctx, -4, -99 + bob, 8, 12, '#ffe082'); // center ridge
+        // Heavy riveted iron sledgehammer
+        px(ctx, 26, -74 + bob + hSw, 5, 48, '#4d3121', INK);
+        px(ctx, 13, -90 + bob + hSw, 32, 18, b.unparryable ? VERM : '#4d4642', INK);
+        px(ctx, 13, -90 + bob + hSw, 32, 4, b.unparryable ? '#ff7d6b' : '#7a706b'); // bevel top
+        px(ctx, 13, -75 + bob + hSw, 32, 3, '#2b2624');
+        ctx.fillStyle = BRASS;
+        ctx.fillRect(16, -86 + bob + hSw, 3, 3);
+        ctx.fillRect(39, -86 + bob + hSw, 3, 3);
+        ctx.fillRect(16, -79 + bob + hSw, 3, 3);
+        ctx.fillRect(39, -79 + bob + hSw, 3, 3);
+      } else if (b.bossId === 'exam_invigilator') {
+        // Stern buttoned-up invigilator with spectacles, chalk & meter ruler!
+        px(ctx, -12, -20, 9, 18, '#1b1d26', INK);
+        px(ctx, 3, -20, 9, 18, '#1b1d26', INK);
+        px(ctx, -18, -58 + bob, 36, 38, hf ? PAPER : '#8f8470', INK);
+        px(ctx, -4, -56 + bob, 8, 22, '#4a2424', INK);
+        px(ctx, -12, -78 + bob, 24, 22, hf ? PAPER : SKIN, INK);
+        px(ctx, -14, -84 + bob, 28, 8, '#363230', INK);
+        px(ctx, -8, -71 + bob, 7, 5, b.lookingAway ? '#9cf0bd' : '#ffea80', INK);
+        px(ctx, 2, -71 + bob, 7, 5, b.lookingAway ? '#9cf0bd' : '#ffea80', INK);
+        px(ctx, 16, -54 + bob, 4, 38, BRASS, INK);
+        px(ctx, -18, -52 + bob, 10, 12, PAPER, INK);
+        if (b.lookingAway) {
+          ctx.scale(b.facing, 1); // keep text unmirrored!
+          ctx.fillStyle = '#9cf0bd';
+          ctx.font = 'bold 7.5px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('BACKSTAB!', 0, -92 + bob);
+          ctx.scale(b.facing, 1);
+        }
+      } else if (b.bossId === 'pralaya_auditor') {
+        // Tall crimson-ink hooded wraith auditing your file decades!
+        var flt = Math.round(Math.sin(t * 6) * 4);
+        px(ctx, -22, -74 + bob + flt, 44, 70, hf ? PAPER : '#1c0c14', INK);
+        px(ctx, -26, -34 + bob + flt, 12, 30, '#36111c', INK);
+        px(ctx, 14, -34 + bob + flt, 12, 30, '#36111c', INK);
+        ctx.fillStyle = VERM;
+        ctx.fillRect(-14, -68 + bob + flt, 28, 6);
+        ctx.fillRect(-3, -62 + bob + flt, 6, 48);
+        // Hollow ledger mask
+        px(ctx, -14, -92 + bob + flt, 28, 24, hf ? PAPER : '#d9c9b4', INK);
+        px(ctx, -10, -86 + bob + flt, 6, 8, VERM);
+        px(ctx, 4, -86 + bob + flt, 6, 8, VERM);
+        px(ctx, -6, -74 + bob + flt, 12, 3, INK);
+        // Orbiting crimson backdated seals
+        for (var os = 0; os < (p3 ? 5 : 3); os++) {
+          var oa = t * 2.5 + os * (Math.PI * 2 / (p3 ? 5 : 3));
+          px(ctx, Math.round(Math.cos(oa) * 34) - 5, -52 + Math.round(Math.sin(oa) * 16), 10, 10, VERM, PAPER);
+        }
       }
 
       if (b.state === 'guard') {
@@ -609,9 +768,9 @@ window.KP = window.KP || {};
     drawPortrait: function (ctx, who, x, y, size, talking, t, age) {
       if (KP.anim) {
         var idxMap = { jhingur: 0, chaiwala: 1, engineer: 2, auntie: 3, yaksha: 4, chappali: 5, kaga: 6, pa: 7 };
-        var sp = idxMap[who] !== undefined ? idxMap[who] : 7;
-        var mouth = talking && (Math.floor(t * 12) % 2 === 0) ? 1 : 0;
-        if (KP.anim.manifest.portraits && KP.anim.manifest.portraits.enabled) {
+        if (idxMap[who] !== undefined && KP.anim.manifest.portraits && KP.anim.manifest.portraits.enabled) {
+          var sp = idxMap[who];
+          var mouth = talking && (Math.floor(t * 12) % 2 === 0) ? 1 : 0;
           if (KP.anim.draw(ctx, 'portraits', sp + mouth * 8, x, y, size / 128, 1)) return;
         }
       }
@@ -691,6 +850,44 @@ window.KP = window.KP || {};
         if (mO) px(ctx, 38, 34, 16, 5, '#8c6326', INK);
         px(ctx, 26, 22, 10, 10, PAPER, BRASS_LT);
         px(ctx, 30, 25, 4, 4, VERM);
+      } else if (who === 'token_serpent') {
+        px(ctx, 8, 44, 48, 20, '#2a3842', INK);
+        px(ctx, 14, 16, 36, 30, '#415d66', INK);
+        px(ctx, 20, 6, 24, 12, PAPER, INK);
+        ctx.fillStyle = VERM; ctx.font = 'bold 9px "Courier New", monospace'; ctx.textAlign = 'center'; ctx.fillText('#?', 32, 15);
+        px(ctx, 20, 26, 8, 6, BRASS_LT, INK); px(ctx, 36, 26, 8, 6, BRASS_LT, INK);
+        px(ctx, 22, 28, 4, 3, VERM); px(ctx, 38, 28, 4, 3, VERM);
+        px(ctx, 20, 38, 24, mO ? 5 : 2, INK);
+      } else if (who === 'notary_twins') {
+        px(ctx, 6, 26, 24, 38, '#5e222e', INK); px(ctx, 34, 26, 24, 38, '#243a4d', INK);
+        px(ctx, 10, 14, 18, 18, SKIN, INK); px(ctx, 36, 14, 18, 18, SKIN, INK);
+        px(ctx, 14, 21, 5, 4, PAPER, INK); px(ctx, 40, 21, 5, 4, PAPER, INK);
+        px(ctx, 12, 28, 10, mO ? 3 : 1, INK); px(ctx, 38, 28, 10, mO ? 3 : 1, INK);
+      } else if (who === 'power_lineman') {
+        px(ctx, 6, 46, 52, 18, '#2b3b4a', INK);
+        px(ctx, 16, 18, 32, 28, SKIN, INK);
+        px(ctx, 10, 8, 44, 12, '#c9953b', INK);
+        px(ctx, 26, 10, 12, 8, '#75fff2', INK);
+        px(ctx, 22, 28, 6, 4, INK); px(ctx, 36, 28, 6, 4, INK);
+        px(ctx, 26, 38, 12, mO ? 4 : 2, '#241414');
+      } else if (who === 'builder_bhai') {
+        px(ctx, 4, 46, 56, 18, '#7a482c', INK);
+        px(ctx, 14, 16, 36, 30, SKIN, INK);
+        px(ctx, 10, 6, 44, 12, '#d99124', INK);
+        px(ctx, 20, 26, 7, 4, INK); px(ctx, 37, 26, 7, 4, INK);
+        px(ctx, 16, 34, 32, 6, INK);
+        px(ctx, 26, 42, 12, mO ? 4 : 1, '#3b1518');
+      } else if (who === 'exam_invigilator') {
+        px(ctx, 8, 46, 48, 18, '#8f8470', INK);
+        px(ctx, 16, 16, 32, 28, SKIN, INK);
+        px(ctx, 14, 10, 36, 8, '#363230', INK);
+        px(ctx, 19, 25, 10, 7, '#ffea80', INK); px(ctx, 35, 25, 10, 7, '#ffea80', INK);
+        px(ctx, 26, 38, 12, mO ? 4 : 2, '#241414');
+      } else if (who === 'pralaya_auditor') {
+        px(ctx, 6, 44, 52, 20, '#1c0c14', INK);
+        px(ctx, 14, 12, 36, 34, '#d9c9b4', VERM);
+        px(ctx, 20, 22, 8, 10, VERM); px(ctx, 36, 22, 8, 10, VERM);
+        px(ctx, 24, 38, 16, mO ? 5 : 2, INK);
       } else {
         px(ctx, 12, 34, 6, 20, '#362c38', INK);
         px(ctx, 16, 22, 28, 20, KHADI_DK, INK);

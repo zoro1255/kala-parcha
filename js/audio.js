@@ -471,6 +471,30 @@ window.KP = window.KP || {};
       if (!this._canPlay('conn', 150)) return;
       this._tone(440, 660, 0.12, 'sine', 0.15);
       this._tone(660, 880, 0.16, 'sine', 0.15, 0.09);
+    },
+
+    // Phase 3 boss audio cues (blackout parry timing, wrong token/cheating buzzer, concrete demolition)
+    playLinemanCue: function (unparryable) {
+      if (!this._canPlay('lineman', 140)) return;
+      if (unparryable) {
+        this._tone(160, 82, 0.24, 'sawtooth', 0.24);
+        this._noise(0.18, 0.22, 620, 180);
+      } else {
+        this._tone(1180, 1520, 0.08, 'sine', 0.2);
+        this._noise(0.06, 0.14, 2400, 1200);
+      }
+    },
+
+    playBuzzer: function () {
+      if (!this._canPlay('buzz', 120)) return;
+      this._tone(185, 130, 0.18, 'square', 0.16);
+      this._tone(145, 110, 0.18, 'sawtooth', 0.12, 0.06);
+    },
+
+    playDemolish: function () {
+      if (!this._canPlay('demo', 160)) return;
+      this._tone(110, 34, 0.36, 'sawtooth', 0.28);
+      this._noise(0.32, 0.3, 420, 85);
     }
   };
 

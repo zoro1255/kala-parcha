@@ -104,7 +104,11 @@ window.KP = window.KP || {};
       ctx.font = 'bold 8px "Trebuchet MS", sans-serif';
       ctx.fillText('KARMA ' + save.karma, 16, 42);
       if (save.foundTotkas.length > 0) {
-        var tCodes = { nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL' };
+        var tCodes = {
+          nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL',
+          tatkal_token: 'TT', duplicate_seal: 'DS', fuse_wire: 'FW',
+          cement_sole: 'CS', grace_chit: 'GC', pralaya_seal: 'PS'
+        };
         for (var tk = 0; tk < 3; tk++) {
           var eq = save.equippedTotkas[tk];
           if (!eq) continue;
@@ -144,16 +148,32 @@ window.KP = window.KP || {};
         );
       }
 
-      // Boss HP bar
+      // Boss HP bar(s): supports paired dual bars for Notary Twins & Token Queue callout!
       if (game.boss && !game.boss.dead) {
-        handbillBox(ctx, 118, 60, 404, 28, 'rgba(23, 12, 12, 0.92)', KP.PAL.VERM, 55);
-        ctx.textAlign = 'center';
-        ctx.fillStyle = KP.PAL.PAPER;
-        ctx.font = 'bold 9.5px Georgia, serif';
-        ctx.fillText(game.boss.name + '  —  Phase ' + game.boss.phase, 320, 72);
-        ctx.fillStyle = '#381515'; ctx.fillRect(130, 76, 380, 6);
-        ctx.fillStyle = KP.PAL.VERM;
-        ctx.fillRect(130, 76, 380 * KP.clamp(game.boss.hp / game.boss.maxHp, 0, 1), 6);
+        if (game.boss2 && !game.boss2.dead && game.boss.isTwin) {
+          handbillBox(ctx, 44, 58, 266, 28, 'rgba(23, 12, 12, 0.92)', KP.PAL.VERM, 55);
+          handbillBox(ctx, 330, 58, 266, 28, 'rgba(23, 12, 12, 0.92)', KP.PAL.BRASS, 56);
+          ctx.textAlign = 'center'; ctx.fillStyle = KP.PAL.PAPER; ctx.font = 'bold 8.5px Georgia, serif';
+          ctx.fillText(game.boss.downed ? ('NOTARY A — REVIVE ' + Math.ceil(game.boss.reviveTimer) + 's') : ('NOTARY A (SEAL)  •  P' + game.boss.phase), 177, 70);
+          ctx.fillText(game.boss2.downed ? ('NOTARY B — REVIVE ' + Math.ceil(game.boss2.reviveTimer) + 's') : ('NOTARY B (STAMP)  •  P' + game.boss2.phase), 463, 70);
+          ctx.fillStyle = '#381515'; ctx.fillRect(54, 74, 246, 6); ctx.fillRect(340, 74, 246, 6);
+          ctx.fillStyle = game.boss.downed ? KP.PAL.BRASS_LT : KP.PAL.VERM;
+          ctx.fillRect(54, 74, 246 * KP.clamp(game.boss.hp / game.boss.maxHp, 0, 1), 6);
+          ctx.fillStyle = game.boss2.downed ? KP.PAL.BRASS_LT : '#4a8ec2';
+          ctx.fillRect(340, 74, 246 * KP.clamp(game.boss2.hp / game.boss2.maxHp, 0, 1), 6);
+        } else {
+          handbillBox(ctx, 118, 60, 404, 28, 'rgba(23, 12, 12, 0.92)', KP.PAL.VERM, 55);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = KP.PAL.PAPER;
+          ctx.font = 'bold 9.5px Georgia, serif';
+          var bExtra = game.boss.bossId === 'token_serpent' ? ('  •  NOW SERVING #' + game.boss.targetToken)
+            : (game.boss.bossId === 'exam_invigilator' ? (game.boss.lookingAway ? '  •  LOOKING AWAY!' : '  •  WATCHING')
+            : (game.boss.bossId === 'pralaya_auditor' ? ('  •  YOUR DEBT: ' + (p.inkDebt || 0) + '/5') : ''));
+          ctx.fillText(game.boss.name + '  —  P' + game.boss.phase + bExtra, 320, 72);
+          ctx.fillStyle = '#381515'; ctx.fillRect(130, 76, 380, 6);
+          ctx.fillStyle = KP.PAL.VERM;
+          ctx.fillRect(130, 76, 380 * KP.clamp(game.boss.hp / game.boss.maxHp, 0, 1), 6);
+        }
       }
 
       // Room banner toast (clear of boss HP bar/bell)

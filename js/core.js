@@ -238,6 +238,8 @@ window.KP = window.KP || {};
         endingChoice: null,
         endingType: null,
         secretCoupon: false,
+        secretAuditFound: false,
+        pralayaClearance: false,
         lastHabits: { attacks: 0, parries: 0, dashes: 0 }
       },
       // Corpse shadow-echo left after death

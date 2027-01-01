@@ -36,6 +36,9 @@ window.KP = window.KP || {};
         parryCd: 0,
         parryActive: 0,
         invuln: 0,
+        backdateCd: 0,
+        inkDebt: 0,
+        graceUsedRoom: false,
         attackHitIds: {},
         attackDur: 0.16,
         animKey: 'jhingur_idle',
@@ -104,16 +107,27 @@ window.KP = window.KP || {};
       };
     },
 
-    spawnBoss: function (bossId, age) {
-      var agedScale = age >= 100 ? 1.25 : 1.0;
+    spawnBoss: function (bossId, age, twinRole) {
+      var agedScale = (age >= 100 && bossId !== 'pralaya_auditor') ? 1.2 : 1.0;
       var cfg = {
-        yaksha: { w: 48, h: 86, hp: 380, dmg: 22, x: 460, y: 214 },
-        chappali: { w: 46, h: 80, hp: 430, dmg: 20, x: 470, y: 220 },
-        kaga: { w: 42, h: 84, hp: 520, dmg: 24, x: 480, y: 216 }
+        yaksha:           { w: 48, h: 86, hp: 950,  dmg: 22, x: 460, y: 214 },
+        chappali:         { w: 46, h: 80, hp: 1050, dmg: 20, x: 470, y: 220 },
+        kaga:             { w: 42, h: 84, hp: 1300, dmg: 24, x: 480, y: 216 },
+        token_serpent:    { w: 50, h: 72, hp: 950,  dmg: 18, x: 470, y: 228 },
+        notary_twins:     { w: 38, h: 74, hp: 580,  dmg: 17, x: twinRole === 'B' ? 510 : 395, y: 226 },
+        power_lineman:    { w: 44, h: 82, hp: 950,  dmg: 20, x: 468, y: 218 },
+        builder_bhai:     { w: 54, h: 86, hp: 1050, dmg: 22, x: 460, y: 214 },
+        exam_invigilator: { w: 40, h: 80, hp: 1000, dmg: 18, x: 468, y: 220 },
+        pralaya_auditor:  { w: 48, h: 88, hp: 1250, dmg: 22, x: 470, y: 212 }
       }[bossId];
-      return {
+      var b = {
         bossId: bossId,
-        name: KP.BOSS_NAMES[bossId],
+        name: bossId === 'notary_twins' ? (twinRole === 'B' ? 'NOTARY B (STAMP)' : 'NOTARY A (SEAL)') : KP.BOSS_NAMES[bossId],
+        isTwin: bossId === 'notary_twins',
+        twinRole: twinRole || null,
+        downed: false,
+        reviveTimer: 0,
+        dualStaggerCd: 0,
         x: cfg.x, y: cfg.y, w: cfg.w, h: cfg.h,
         prevX: cfg.x, prevY: cfg.y,
         vx: 0, vy: 0,
@@ -126,9 +140,29 @@ window.KP = window.KP || {};
         thappaAge: 0,
         termite: false,
         kagaHealed: false,
+        // Token Queue Serpent state
+        queueTokens: [],
+        targetToken: 1,
+        queueBroken: false,
+        queueRespawnTimer: 0,
+        // Power-Cut Lineman state
+        blackout: false,
+        blackoutTimer: 4.5,
+        flickerTimer: 0,
+        // Builder Bhai state
+        demoTargetSlab: -1,
+        demoWarnTimer: 0,
+        rebuildTimer: 0,
+        // Exam Invigilator state
+        lookingAway: false,
+        gazeTimer: 2.8,
+        gazeRange: 230,
+        caughtCd: 0,
+        // Pralaya Auditor state
+        siphonTimer: 5.0,
         state: 'idle', // idle | windup | attack | recover | stagger | guard
-        stateTimer: 0.9,
-        moveIdx: 0,
+        stateTimer: twinRole === 'B' ? 1.4 : 0.9,
+        moveIdx: twinRole === 'B' ? 1 : 0,
         unparryable: false,
         attackHit: false,
         animKey: 'boss_' + bossId,
@@ -137,6 +171,54 @@ window.KP = window.KP || {};
         dead: false,
         finishTimer: 0
       };
+      if (bossId === 'token_serpent') {
+        this.resetQueueTokens(b, 4);
+      }
+      return b;
+    },
+
+    resetQueueTokens: function (b, count) {
+      var n = count || (b.phase >= 3 ? 5 : 4);
+      var xs = n === 5 ? [145, 232, 320, 408, 495] : [170, 270, 370, 470];
+      var nums = [];
+      for (var i = 1; i <= n; i++) nums.push(i);
+      // Deterministic Fisher-Yates shuffle
+      for (var s = nums.length - 1; s > 0; s--) {
+        var j = Math.floor(Math.random() * (s + 1));
+        var tmp = nums[s]; nums[s] = nums[j]; nums[j] = tmp;
+      }
+      b.queueTokens = [];
+      for (var k = 0; k < n; k++) {
+        b.queueTokens.push({
+          num: nums[k],
+          x: xs[k],
+          y: 236 + (k % 2 === 0 ? -18 : 6),
+          w: 24,
+          h: 28,
+          broken: false,
+          hitFlash: 0
+        });
+      }
+      b.targetToken = nums[Math.floor(Math.random() * nums.length)];
+      b.queueBroken = false;
+      b.queueRespawnTimer = 0;
+    },
+
+    getActiveBosses: function (game) {
+      var list = [];
+      if (game.boss && !game.boss.dead) list.push(game.boss);
+      if (game.boss2 && !game.boss2.dead) list.push(game.boss2);
+      return list;
+    },
+
+    playerInGaze: function (b, p) {
+      if (!b || b.bossId !== 'exam_invigilator' || b.lookingAway || b.state === 'stagger') return false;
+      var bcx = b.x + b.w / 2;
+      var pcx = p.x + p.w / 2;
+      var rel = pcx - bcx;
+      if (b.facing > 0 && rel < -8) return false;
+      if (b.facing < 0 && rel > 8) return false;
+      return Math.abs(rel) <= (b.gazeRange || 230) && Math.abs((p.y + p.h) - (b.y + b.h)) < 145;
     },
 
     addBlood: function (game, x, y, count, color, gibs) {
@@ -224,9 +306,12 @@ window.KP = window.KP || {};
           targets.push({ obj: e, isBoss: false });
         }
       }
-      if (game.boss && !game.boss.dead && game.boss.thappa > 0 &&
-          KP.dist(p.x + p.w / 2, p.y, game.boss.x + game.boss.w / 2, game.boss.y) < 250) {
-        targets.push({ obj: game.boss, isBoss: true });
+      var bosses = this.getActiveBosses(game);
+      for (var bi = 0; bi < bosses.length; bi++) {
+        var b = bosses[bi];
+        if (b.thappa > 0 && !b.downed && KP.dist(p.x + p.w / 2, p.y, b.x + b.w / 2, b.y) < 250) {
+          targets.push({ obj: b, isBoss: true });
+        }
       }
       return targets;
     },
@@ -238,25 +323,58 @@ window.KP = window.KP || {};
     detonateAll: function (game) {
       var p = game.player;
       var targets = this.getDetonateTargets(game);
+      var fightingAuditor = !!(game.boss && !game.boss.dead && game.boss.bossId === 'pralaya_auditor');
+      var hasPralayaSeal = game.save.equippedTotkas.indexOf('pralaya_seal') >= 0;
       if (targets.length === 0) {
-        // BACKDATED INK mechanic: whiffing CANCELLED stamps +1 year onto your overdue file!
-        game.adjustAge(1, 'BACKDATED +1 YR');
-        this.addPop(game, p.x + p.w / 2, p.y - 12, 'NO SEAL (+1 YR!)', '#ff7d6b', 0.9);
-        KP.audio.playStamp();
+        if (p.backdateCd > 0) {
+          this.addPop(game, p.x + p.w / 2, p.y - 12, 'INK DRYING ' + Math.ceil(p.backdateCd) + 's', '#d9a48a', 0.85);
+          return false;
+        }
+        if (hasPralayaSeal && !fightingAuditor) {
+          p.backdateCd = 0.8;
+          this.addPop(game, p.x + p.w / 2, p.y - 12, 'NO SEAL (SHIELDED)', '#75fff2', 0.85);
+          return false;
+        }
+        // BACKDATED INK mechanic: whiffing CANCELLED stamps +1 yr (with 3.0s cooldown so spam can't skip 30 yrs!).
+        // Against Pralaya Auditor, empty whiffs bounce +2 yrs AND +1 Ink Debt onto Jhingur!
+        p.backdateCd = 3.0;
+        if (fightingAuditor) {
+          game.adjustAge(2, 'AUDIT WHIFF +2 YR!');
+          this.addInkDebt(game, 1, 'BACKDATED ON YOU!');
+          game.projectiles.push({
+            kind: 'debt', fromEnemy: true, owner: game.boss,
+            x: game.boss.x + game.boss.w / 2, y: game.boss.y + 30,
+            w: 14, h: 14,
+            vx: KP.sign(p.x - game.boss.x) * 235, vy: 0,
+            dmg: 14, unparryable: false, life: 2.2
+          });
+          if (KP.audio.playBuzzer) KP.audio.playBuzzer();
+        } else {
+          game.adjustAge(1, 'BACKDATED +1 YR');
+          this.addPop(game, p.x + p.w / 2, p.y - 12, 'NO SEAL (+1 YR!)', '#ff7d6b', 0.9);
+          KP.audio.playStamp();
+        }
         return false;
       }
 
       var maxT = KP.calcMaxThappa(game.save);
-      var mult = 1 + (game.save.upgrades.detonateDmg || 0) * 0.30;
+      var mult = (1 + (game.save.upgrades.detonateDmg || 0) * 0.30) * (hasPralayaSeal ? 1.20 : 1.0);
+      var hasDup = game.save.equippedTotkas.indexOf('duplicate_seal') >= 0;
+      var hasGrace = game.save.equippedTotkas.indexOf('grace_chit') >= 0;
       var maxStacks = 0;
       var rewound = false;
+      var splashTotal = 0;
+      var primaryRefs = [];
       for (var k = 0; k < targets.length; k++) {
         var t = targets[k].obj;
+        primaryRefs.push(t);
         var s = t.thappa;
         var wasTermite = !!t.termite;
         if (s > maxStacks) maxStacks = s;
-        var dmg = Math.round((20 * s + s * s * 3) * mult * (wasTermite ? 1.35 : 1.0));
+        // Rebalanced burst: 5-stack base = 60 dmg (75 w/ Deemak, 96 w/ max Heavy Red Stamp) instead of 175-280!
+        var dmg = Math.round((8 * s + s * s * 0.8) * mult * (wasTermite ? 1.25 : 1.0));
         t.hp -= dmg;
+        splashTotal = Math.max(splashTotal, Math.round(dmg * 0.35));
         t.thappa = 0;
         t.thappaAge = 0;
         t.termite = false;
@@ -267,7 +385,7 @@ window.KP = window.KP || {};
         }
         var tx = t.x + t.w / 2;
         var ty = t.y + t.h / 2;
-        this.addBlood(game, tx, ty, 16 + s * 4, wasTermite ? '#d9a44a' : '#e62235', true);
+        this.addBlood(game, tx, ty, 16 + s * 3, wasTermite ? '#d9a44a' : '#e62235', true);
         this.addStampFx(game, tx, ty - 8, wasTermite ? 'DEEMAK!' : (s >= 4 ? 'REJECTED!' : 'CANCELLED'));
         this.addPop(game, tx, t.y - 14, '-' + dmg, wasTermite ? '#ffd46b' : '#ff5964', 1.2);
         if (wasTermite) {
@@ -276,16 +394,59 @@ window.KP = window.KP || {};
         }
         if (s >= maxT && !rewound) {
           rewound = true;
-          game.adjustAge(-1, 'INK REWOUND -1 YR!');
+          if (fightingAuditor) {
+            p.inkDebt = 0;
+            game.adjustAge(-3, 'AUDIT REVERSED -3Y!');
+            this.addPop(game, p.x + p.w / 2, p.y - 40, 'DEBT CLEARED!', '#75fff2', 1.1);
+          } else {
+            game.adjustAge(-1, 'INK REWOUND -1 YR!');
+          }
+        }
+        if (s >= 5 && hasGrace && !p.graceUsedRoom) {
+          p.graceUsedRoom = true;
+          p.hp = Math.min(p.maxHp, p.hp + 15);
+          this.addPop(game, p.x + p.w / 2, p.y - 24, '+15 GRACE HP', '#9cf0bd', 0.95);
         }
         if (t.hp <= 0) {
           this.killTarget(game, t, targets[k].isBoss);
+        }
+      }
+      // Duplicate Seal Totka: splash 35% blast damage to nearby non-primary foes/twins!
+      if (hasDup && splashTotal > 0) {
+        var others = [];
+        for (var oe = 0; oe < game.enemies.length; oe++) {
+          if (!game.enemies[oe].dead && primaryRefs.indexOf(game.enemies[oe]) < 0) others.push({ obj: game.enemies[oe], isBoss: false });
+        }
+        var obs = this.getActiveBosses(game);
+        for (var ob = 0; ob < obs.length; ob++) {
+          if (!obs[ob].downed && primaryRefs.indexOf(obs[ob]) < 0) others.push({ obj: obs[ob], isBoss: true });
+        }
+        for (var oi = 0; oi < others.length; oi++) {
+          var ot = others[oi].obj;
+          if (KP.dist(p.x, p.y, ot.x, ot.y) < 340) {
+            ot.hp -= splashTotal;
+            ot.hitFlash = 0.14;
+            this.addPop(game, ot.x + ot.w / 2, ot.y - 10, '-' + splashTotal + ' DUP', '#ffd46b', 0.9);
+            if (ot.hp <= 0) this.killTarget(game, ot, others[oi].isBoss);
+          }
         }
       }
       game.save.stats.detonations++;
       this.hitstop(game, 0.088, 9);
       KP.audio.playDetonate(maxStacks);
       return true;
+    },
+
+    addInkDebt: function (game, amount, label) {
+      var p = game.player;
+      p.inkDebt = Math.min(5, (p.inkDebt || 0) + amount);
+      if (label) this.addPop(game, p.x + p.w / 2, p.y - 30, label, '#ff4d5a', 0.95);
+      if (p.inkDebt >= 5) {
+        p.inkDebt = 0;
+        game.adjustAge(5, 'STATUTE EXPIRED +5Y!');
+        this.addStampFx(game, p.x + p.w / 2, p.y, 'OVERDUE!');
+        this.damagePlayer(game, 22, game.boss ? game.boss.x : p.x, true, game.boss);
+      }
     },
 
     damagePlayer: function (game, amount, srcX, unparryable, attackerObj) {
@@ -306,11 +467,27 @@ window.KP = window.KP || {};
         this.addBlood(game, p.x + p.w / 2 + p.facing * 12, p.y + 14, 12, '#fff5a6', false);
 
         if (attackerObj) {
-          this.applyThappa(game, attackerObj, perfect ? 2 : 1);
+          var bonusSeal = (perfect && game.save.equippedTotkas.indexOf('tatkal_token') >= 0) ? 1 : 0;
+          this.applyThappa(game, attackerObj, (perfect ? 2 : 1) + bonusSeal);
           attackerObj.state = 'stagger';
-          attackerObj.stateTimer = attackerObj.bossId ? 1.15 : 1.3;
+          attackerObj.stateTimer = attackerObj.bossId ? (attackerObj.bossId === 'power_lineman' ? 2.4 : 1.35) : 1.3;
           attackerObj.vx = -KP.sign(p.x - attackerObj.x) * 110;
-          if (game.save.equippedTotkas.indexOf('nimbu_mirchi') >= 0) {
+          // Power-Cut Lineman parry restores emergency bulb flicker!
+          if (attackerObj.bossId === 'power_lineman') {
+            attackerObj.flickerTimer = 2.4;
+            this.addPop(game, attackerObj.x + attackerObj.w / 2, attackerObj.y - 22, 'BULB FLICKER!', '#ffe082', 1.0);
+          }
+          // Pralaya Auditor perfect parry clears -1 Ink Debt!
+          if (attackerObj.bossId === 'pralaya_auditor' && perfect && p.inkDebt > 0) {
+            p.inkDebt--;
+            this.addPop(game, p.x + p.w / 2, p.y - 28, 'REBUTTAL (-1 DEBT)', '#75fff2', 1.0);
+          }
+          if (game.save.equippedTotkas.indexOf('fuse_wire') >= 0) {
+            attackerObj.hp -= 14;
+            this.addPop(game, attackerObj.x + attackerObj.w / 2, attackerObj.y - 18, '-14 SPARK', '#75fff2', 0.85);
+            if (attackerObj.hp <= 0) this.killTarget(game, attackerObj, !!attackerObj.bossId);
+          }
+          if (game.save.equippedTotkas.indexOf('nimbu_mirchi') >= 0 && !attackerObj.dead && !attackerObj.downed) {
             attackerObj.hp -= 18;
             this.addPop(game, attackerObj.x + attackerObj.w / 2, attackerObj.y - 6, '-18 MIRCHI', '#80ff9f', 0.85);
             if (attackerObj.hp <= 0) this.killTarget(game, attackerObj, !!attackerObj.bossId);
@@ -336,8 +513,9 @@ window.KP = window.KP || {};
       p.hitFlash = 0.2;
       p.state = 'hurt';
       p.stateTimer = 0.2;
-      p.vx = KP.sign(p.x - (srcX || p.x - p.facing)) * 165;
-      p.vy = -125;
+      var kbMult = game.save.equippedTotkas.indexOf('cement_sole') >= 0 ? 0.55 : 1.0;
+      p.vx = KP.sign(p.x - (srcX || p.x - p.facing)) * 165 * kbMult;
+      p.vy = -125 * kbMult;
 
       // Nimbu-Mirchi thorns reflect on hurt ONLY if player survived (avoids same-frame death+victory race!)
       if (p.hp > 0 && attackerObj && game.save.equippedTotkas.indexOf('nimbu_mirchi') >= 0) {
@@ -359,6 +537,34 @@ window.KP = window.KP || {};
 
     killTarget: function (game, t, isBoss) {
       if (t.dead) return;
+      // Notary Twins must BOTH be downed within 6.0s before either permanently dies!
+      if (isBoss && t.isTwin) {
+        var other = (t === game.boss) ? game.boss2 : game.boss;
+        if (!t.downed) {
+          t.downed = true;
+          t.hp = 0;
+          t.thappa = 0;
+          t.state = 'stagger';
+          t.reviveTimer = 6.0;
+          this.addStampFx(game, t.x + t.w / 2, t.y + t.h / 2, 'SEALED!');
+          this.addPop(game, t.x + t.w / 2, t.y - 16, 'SEAL TWIN ' + (other && other.twinRole ? other.twinRole : '') + ' IN 6s!', '#ffd46b', 1.05);
+          KP.audio.playBell(660);
+        }
+        if (other && !other.downed) {
+          return; // wait for twin!
+        }
+        // Both twins downed together — permanent dual victory!
+        if (game.boss) game.boss.dead = true;
+        if (game.boss2) game.boss2.dead = true;
+        game.projectiles = [];
+        this.addBlood(game, t.x + t.w / 2, t.y + t.h / 2, 42, '#cf1d2f', true);
+        if (game.spawnFx) game.spawnFx('fx_death', t.x + t.w / 2, t.y + t.h, 0.52, 1.5);
+        this.addPop(game, 320, 148, 'DUAL SEALED!', '#75fff2', 1.45);
+        if (game.player && game.player.hp <= 0) return;
+        game.onBossDefeated('notary_twins');
+        return;
+      }
+
       t.dead = true;
       var tx = t.x + t.w / 2;
       var ty = t.y + t.h / 2;
@@ -399,6 +605,7 @@ window.KP = window.KP || {};
       if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
       if (p.parryCd > 0) p.parryCd = Math.max(0, p.parryCd - dt);
       if (p.parryActive > 0) p.parryActive = Math.max(0, p.parryActive - dt);
+      if (p.backdateCd > 0) p.backdateCd = Math.max(0, p.backdateCd - dt);
       if (p.comboWindow > 0) p.comboWindow = Math.max(0, p.comboWindow - dt);
       if (p.coyote > 0) p.coyote = Math.max(0, p.coyote - dt);
       if (p.dropTimer > 0) p.dropTimer = Math.max(0, p.dropTimer - dt);
@@ -566,8 +773,10 @@ window.KP = window.KP || {};
           if (en.dead || p.attackHitIds[en.id]) continue;
           if (KP.aabb(hb, en)) {
             p.attackHitIds[en.id] = true;
-            // Parry-Echo / Kaga guard stance deflects frontal melee hits!
-            if (en.state === 'guard' && KP.sign(en.facing) !== KP.sign(p.facing)) {
+            // Parry-Echo guard stance deflects frontal melee hits (handles rel === 0 safely!)
+            var eRel = (p.x + p.w / 2) - (en.x + en.w / 2);
+            var eInFront = eRel === 0 || KP.sign(eRel) === KP.sign(en.facing);
+            if (en.state === 'guard' && eInFront) {
               en.state = 'attack';
               en.stateTimer = 0.22;
               en.attackHit = false;
@@ -587,24 +796,82 @@ window.KP = window.KP || {};
           }
         }
 
-        if (game.boss && !game.boss.dead && !p.attackHitIds.boss && KP.aabb(hb, game.boss)) {
-          p.attackHitIds.boss = true;
-          if (game.boss.state === 'guard' && KP.sign(game.boss.facing) !== KP.sign(p.facing)) {
-            game.boss.state = 'attack';
-            game.boss.stateTimer = 0.24;
-            game.boss.attackHit = false;
-            KP.audio.playParry(false);
-            this.addPop(game, game.boss.x + game.boss.w / 2, game.boss.y - 10, 'GUARDED!', '#ffd46b', 1.0);
-          } else {
-            game.boss.hp -= dmg;
-            game.boss.hitFlash = 0.1;
-            this.applyThappa(game, game.boss, 1);
-            this.addBlood(game, game.boss.x + game.boss.w / 2, game.boss.y + game.boss.h / 2, 8, '#cf1d2f', p.comboStep === 2);
-            this.addPop(game, game.boss.x + game.boss.w / 2, game.boss.y - 8, String(dmg), '#ffe082', 0.95);
-            this.hitstop(game, p.comboStep === 2 ? 0.045 : 0.025, 3);
-            KP.audio.playHit(p.comboStep === 2);
-            if (game.boss.hp <= 0) this.killTarget(game, game.boss, true);
+        // Token Queue Serpent segments check FIRST!
+        if (game.boss && !game.boss.dead && game.boss.bossId === 'token_serpent' && !game.boss.queueBroken) {
+          var sb = game.boss;
+          for (var qi = 0; qi < sb.queueTokens.length; qi++) {
+            var qt = sb.queueTokens[qi];
+            if (qt.broken || p.attackHitIds['tok_' + qi]) continue;
+            var qBox = { x: qt.x - qt.w / 2, y: qt.y - qt.h / 2, w: qt.w, h: qt.h };
+            if (KP.aabb(hb, qBox)) {
+              p.attackHitIds['tok_' + qi] = true;
+              if (qt.num === sb.targetToken) {
+                this.breakCalledToken(game, sb, qt);
+              } else {
+                // Wrong token penalized with buzzer + mini parryable ticket!
+                qt.hitFlash = 0.25;
+                if (KP.audio.playBuzzer) KP.audio.playBuzzer();
+                this.addPop(game, qt.x, qt.y - 20, 'WRONG! NEED #' + sb.targetToken, '#ff684a', 1.0);
+                game.projectiles.push({
+                  kind: 'token', fromEnemy: true, owner: sb,
+                  x: qt.x, y: qt.y, w: 14, h: 10,
+                  vx: KP.sign(p.x - qt.x) * 210, vy: 0,
+                  dmg: 12, unparryable: false, life: 2.0
+                });
+              }
+            }
           }
+        }
+
+        // Hit active bosses (supports Notary Twins dual-boss bodies!)
+        var bossesHit = this.getActiveBosses(game);
+        for (var bh = 0; bh < bossesHit.length; bh++) {
+          var tb = bossesHit[bh];
+          var hitKey = tb === game.boss2 ? 'boss2' : 'boss';
+          if (tb.downed || p.attackHitIds[hitKey] || !KP.aabb(hb, tb)) continue;
+          p.attackHitIds[hitKey] = true;
+          // Fixed Kaga guard facing edge case (dx === 0 still guarded!)
+          var bRel = (p.x + p.w / 2) - (tb.x + tb.w / 2);
+          var bInFront = bRel === 0 || KP.sign(bRel) === KP.sign(tb.facing);
+          if (tb.state === 'guard' && bInFront) {
+            tb.state = 'attack';
+            tb.stateTimer = 0.24;
+            tb.attackHit = false;
+            KP.audio.playParry(false);
+            this.addPop(game, tb.x + tb.w / 2, tb.y - 10, 'GUARDED!', '#ffd46b', 1.0);
+            continue;
+          }
+          // Exam Invigilator gaze punish vs backstab!
+          if (tb.bossId === 'exam_invigilator' && this.playerInGaze(tb, p)) {
+            if (KP.audio.playBuzzer) KP.audio.playBuzzer();
+            this.addStampFx(game, p.x + p.w / 2, p.y - 6, 'CHEATING!');
+            this.addPop(game, tb.x + tb.w / 2, tb.y - 16, 'CAUGHT IN GAZE!', '#ff4d5a', 1.15);
+            if (tb.caughtCd <= 0) {
+              tb.caughtCd = 0.85;
+              this.damagePlayer(game, 14, tb.x + tb.w / 2, true, tb);
+            }
+            continue;
+          }
+
+          var bDmg = dmg;
+          if (tb.bossId === 'exam_invigilator' && tb.lookingAway) {
+            bDmg = Math.round(dmg * 1.35);
+            this.applyThappa(game, tb, 1);
+            this.addPop(game, tb.x + tb.w / 2, tb.y - 22, 'BACKSTAB!', '#75fff2', 1.05);
+          } else if (tb.bossId === 'token_serpent' && !tb.queueBroken && tb.state !== 'stagger') {
+            bDmg = Math.max(3, Math.round(dmg * 0.25));
+          } else if (tb.state !== 'stagger') {
+            // Rebalance: bosses resist raw non-stagger spam (0.35x) so parries & mechanics matter!
+            bDmg = Math.max(4, Math.round(dmg * 0.35));
+          }
+          tb.hp -= bDmg;
+          tb.hitFlash = 0.1;
+          this.applyThappa(game, tb, 1);
+          this.addBlood(game, tb.x + tb.w / 2, tb.y + tb.h / 2, 8, '#cf1d2f', p.comboStep === 2);
+          this.addPop(game, tb.x + tb.w / 2, tb.y - 8, String(bDmg), tb.state === 'stagger' ? '#75fff2' : '#ffe082', 0.95);
+          this.hitstop(game, p.comboStep === 2 ? 0.045 : 0.025, 3);
+          KP.audio.playHit(p.comboStep === 2);
+          if (tb.hp <= 0) this.killTarget(game, tb, true);
         }
       }
     },
@@ -756,16 +1023,67 @@ window.KP = window.KP || {};
       }
     },
 
+    breakCalledToken: function (game, sb, qt) {
+      qt.broken = true;
+      sb.queueBroken = true;
+      sb.queueRespawnTimer = 4.2;
+      sb.state = 'stagger';
+      sb.stateTimer = 2.6;
+      sb.hp -= 28;
+      this.applyThappa(game, sb, 2);
+      this.addBlood(game, qt.x, qt.y, 16, '#75fff2', false);
+      this.addStampFx(game, qt.x, qt.y - 8, 'SERVED #' + qt.num);
+      this.addPop(game, sb.x + sb.w / 2, sb.y - 18, 'QUEUE BROKEN! -28', '#75fff2', 1.15);
+      KP.audio.playParry(true);
+      this.hitstop(game, 0.075, 6);
+      if (sb.hp <= 0) this.killTarget(game, sb, true);
+    },
+
     updateBoss: function (game, dt) {
-      var b = game.boss;
+      var bosses = this.getActiveBosses(game);
+      if (bosses.length === 0) return;
+      for (var i = 0; i < bosses.length; i++) {
+        this._updateOneBoss(game, bosses[i], dt);
+      }
+      // Bonus: simultaneous stagger on Notary Twins awards bonus seals!
+      if (game.boss && game.boss2 && !game.boss.dead && !game.boss2.dead &&
+          !game.boss.downed && !game.boss2.downed &&
+          game.boss.state === 'stagger' && game.boss2.state === 'stagger' &&
+          game.boss.dualStaggerCd <= 0) {
+        game.boss.dualStaggerCd = 4.5;
+        this.applyThappa(game, game.boss, 1);
+        this.applyThappa(game, game.boss2, 1);
+        this.addPop(game, 320, 145, 'DUAL STAGGER! +1 SEAL EACH', '#ffd46b', 1.1);
+      }
+    },
+
+    _updateOneBoss: function (game, b, dt) {
       if (!b || b.dead) return;
       b.prevX = b.x;
       b.prevY = b.y;
+      if (b.hitFlash > 0) b.hitFlash -= dt;
+      if (b.dualStaggerCd > 0) b.dualStaggerCd -= dt;
+      if (b.caughtCd > 0) b.caughtCd -= dt;
+
+      // Notary Twin downed countdown / revive!
+      if (b.isTwin && b.downed) {
+        b.reviveTimer -= dt;
+        if (b.reviveTimer <= 0) {
+          b.downed = false;
+          b.hp = Math.round(b.maxHp * 0.4);
+          b.state = 'idle';
+          b.stateTimer = 0.8;
+          this.addPop(game, b.x + b.w / 2, b.y - 16, 'RE-NOTARIZED! 40% HP', '#ff684a', 1.1);
+          KP.audio.playStamp();
+        }
+        return;
+      }
+
       this.tickThappaDecay(b, dt);
       var p = game.player;
-      if (b.hitFlash > 0) b.hitFlash -= dt;
-
       var hpFrac = b.hp / b.maxHp;
+
+      // Phase transitions for all 9 bosses!
       if (b.bossId === 'yaksha' && hpFrac <= 0.5 && b.phase < 2) {
         b.phase = 2;
         this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 2: AUDIT BARRAGE!', '#ff684a', 1.25);
@@ -775,17 +1093,8 @@ window.KP = window.KP || {};
         this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 2: DOUBLE SLIPPER!', '#ff684a', 1.25);
         KP.audio.playDangerFlash();
       } else if (b.bossId === 'kaga') {
-        if (hpFrac <= 0.66 && b.phase < 2) {
-          b.phase = 2;
-          this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 2: MIRROR SHADOW', '#ff684a', 1.25);
-          KP.audio.playDangerFlash();
-        }
-        if (hpFrac <= 0.34 && b.phase < 3) {
-          b.phase = 3;
-          this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 3: YOUR UPGRADES!', '#ff2436', 1.3);
-          KP.audio.playDeathGong();
-        }
-        // Kaga mirrors healCharges upgrade once at <= 20% HP!
+        if (hpFrac <= 0.66 && b.phase < 2) { b.phase = 2; this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 2: MIRROR SHADOW', '#ff684a', 1.25); KP.audio.playDangerFlash(); }
+        if (hpFrac <= 0.34 && b.phase < 3) { b.phase = 3; this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 3: YOUR UPGRADES!', '#ff2436', 1.3); KP.audio.playDeathGong(); }
         if (b.phase >= 3 && !b.kagaHealed && hpFrac <= 0.2 && (game.save.upgrades.healCharges || 0) > 0) {
           b.kagaHealed = true;
           var healAmt = Math.round(b.maxHp * 0.14);
@@ -793,11 +1102,126 @@ window.KP = window.KP || {};
           this.addPop(game, b.x + b.w / 2, b.y - 26, 'MIRROR HALDI +' + healAmt, '#ffd46b', 1.15);
           KP.audio.playHeal();
         }
+      } else if (b.bossId === 'token_serpent' || b.bossId === 'power_lineman' || b.bossId === 'builder_bhai' || b.bossId === 'exam_invigilator' || b.bossId === 'pralaya_auditor') {
+        if (hpFrac <= 0.66 && b.phase < 2) {
+          b.phase = 2;
+          this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 2 ESCALATION!', '#ff684a', 1.2);
+          KP.audio.playDangerFlash();
+        }
+        if (hpFrac <= 0.33 && b.phase < 3) {
+          b.phase = 3;
+          this.addPop(game, b.x + b.w / 2, b.y - 16, b.bossId === 'exam_invigilator' ? 'LAST 5 MINUTES!' : 'PHASE 3: FINAL NOTICE!', '#ff2436', 1.28);
+          KP.audio.playDeathGong();
+          if (b.bossId === 'pralaya_auditor') this.addInkDebt(game, 1, 'FINAL AUDIT DEBT +1');
+        }
+      } else if (b.bossId === 'notary_twins') {
+        var otherTwin = b === game.boss ? game.boss2 : game.boss;
+        var comb = otherTwin ? ((b.hp + otherTwin.hp) / (b.maxHp + otherTwin.maxHp)) : hpFrac;
+        if (otherTwin && otherTwin.downed) b.phase = 3;
+        else if (comb <= 0.6 && b.phase < 2) {
+          b.phase = 2;
+          this.addPop(game, b.x + b.w / 2, b.y - 16, 'PHASE 2: CROSS-STAMP!', '#ff684a', 1.2);
+          KP.audio.playDangerFlash();
+        }
+      }
+
+      // Unique per-frame boss mechanics!
+      if (b.bossId === 'token_serpent') {
+        for (var qk = 0; qk < b.queueTokens.length; qk++) {
+          var tok = b.queueTokens[qk];
+          if (tok.hitFlash > 0) tok.hitFlash -= dt;
+          tok.y = 228 + Math.sin(game.time * 2.4 + qk * 1.1) * 18;
+        }
+        if (b.queueBroken) {
+          b.queueRespawnTimer -= dt;
+          if (b.queueRespawnTimer <= 0) {
+            this.resetQueueTokens(b, b.phase >= 3 ? 5 : 4);
+            this.addPop(game, 320, 126, 'NEW QUEUE! NOW SERVING #' + b.targetToken, '#ffd46b', 1.05);
+          }
+        }
+      } else if (b.bossId === 'power_lineman') {
+        if (b.flickerTimer > 0) b.flickerTimer = Math.max(0, b.flickerTimer - dt);
+        b.blackoutTimer -= dt;
+        if (b.blackoutTimer <= 0) {
+          b.blackout = !b.blackout;
+          b.blackoutTimer = b.blackout ? (5.8 + b.phase * 0.9) : Math.max(3.6, 6.2 - b.phase * 0.6);
+          if (b.blackout) {
+            this.addPop(game, 320, 128, 'POWER CUT! PARRY BY GLINT & SOUND', '#75fff2', 1.05);
+            if (KP.audio.playLinemanCue) KP.audio.playLinemanCue(true);
+          } else {
+            this.addPop(game, 320, 128, 'POWER RESTORED', '#ffe082', 1.0);
+          }
+        }
+      } else if (b.bossId === 'builder_bhai') {
+        var room = game.room;
+        if (b.demoWarnTimer > 0) {
+          b.demoWarnTimer -= dt;
+          if (b.demoWarnTimer <= 0 && b.demoTargetSlab >= 0) {
+            for (var si = room.solids.length - 1; si >= 0; si--) {
+              var sld = room.solids[si];
+              if (sld.breakable && sld.slabId === b.demoTargetSlab) {
+                room.solids.splice(si, 1);
+                this.addBlood(game, sld.x + sld.w / 2, sld.y, 24, '#8f7d60', true);
+                this.addStampFx(game, sld.x + sld.w / 2, sld.y - 6, 'DEMOLISHED!');
+                game.shake = 10;
+                if (KP.audio.playDemolish) KP.audio.playDemolish();
+                // Spawn falling concrete chunks!
+                for (var dr = 0; dr < 3; dr++) {
+                  game.projectiles.push({
+                    kind: 'rubble', fromEnemy: true, owner: b,
+                    x: sld.x + 16 + dr * 32, y: sld.y,
+                    w: 14, h: 12, vx: (dr - 1) * 32, vy: 85,
+                    dmg: 14, unparryable: true, life: 2.0
+                  });
+                }
+                break;
+              }
+            }
+            b.demoTargetSlab = -1;
+          }
+        }
+        var breakCount = room.solids.filter(function (s) { return s.breakable; }).length;
+        if (breakCount <= 1) {
+          b.rebuildTimer += dt;
+          if (b.rebuildTimer >= 10.0) {
+            b.rebuildTimer = 0;
+            room.solids.push({ x: 96, y: 236, w: 104, h: 12, breakable: true, slabId: 0, label: 'TEMP SLAB' });
+            room.solids.push({ x: 440, y: 236, w: 104, h: 12, breakable: true, slabId: 2, label: 'TEMP SLAB' });
+            this.addPop(game, 320, 150, 'TENDER PASSED: SLABS REBUILT!', '#ffd46b', 1.05);
+          }
+        } else {
+          b.rebuildTimer = 0;
+        }
+      } else if (b.bossId === 'exam_invigilator') {
+        b.gazeTimer -= dt;
+        if (b.gazeTimer <= 0) {
+          b.lookingAway = !b.lookingAway;
+          b.gazeTimer = b.lookingAway
+            ? Math.max(1.8, 2.7 - b.phase * 0.25)
+            : Math.max(1.9, 3.0 - b.phase * 0.3);
+          this.addPop(game, b.x + b.w / 2, b.y - 20, b.lookingAway ? 'LOOKING AWAY — STRIKE!' : 'WATCHING!', b.lookingAway ? '#9cf0bd' : '#ff684a', 1.0);
+          KP.audio.playMenuMove();
+        }
+      } else if (b.bossId === 'pralaya_auditor') {
+        b.siphonTimer -= dt;
+        if (b.siphonTimer <= 0) {
+          b.siphonTimer = Math.max(4.0, 6.2 - b.phase * 0.7);
+          if (b.termite || b.thappa >= 3) {
+            b.thappa = Math.max(0, b.thappa - 1);
+            if (b.thappa === 0) b.termite = false;
+            this.addInkDebt(game, 1, 'SEAL BACKDATED TO YOU!');
+            KP.audio.playStamp();
+          }
+        }
       }
 
       var dx = (p.x + p.w / 2) - (b.x + b.w / 2);
-      if (b.state !== 'attack' && b.state !== 'stagger') {
+      if (b.state !== 'attack' && b.state !== 'stagger' && b.bossId !== 'exam_invigilator') {
         b.facing = dx >= 0 ? 1 : -1;
+      } else if (b.bossId === 'exam_invigilator' && b.state !== 'attack' && b.state !== 'stagger') {
+        // Face toward player when watching; turn back to board when lookingAway!
+        var toward = dx >= 0 ? 1 : -1;
+        b.facing = b.lookingAway ? -toward : toward;
       }
 
       if (b.state === 'stagger' || b.state === 'guard') {
@@ -805,7 +1229,7 @@ window.KP = window.KP || {};
         b.vx *= 0.85;
         if (b.stateTimer <= 0) b.state = 'idle';
       } else if (b.state === 'idle') {
-        b.vx = Math.abs(dx) > 95 ? b.facing * (b.phase >= 2 ? 78 : 56) : 0;
+        b.vx = Math.abs(dx) > (b.bossId === 'exam_invigilator' ? 140 : 95) ? (dx >= 0 ? 1 : -1) * (b.phase >= 2 ? 78 : 56) : 0;
         b.stateTimer -= dt;
         if (b.stateTimer <= 0) {
           if (b.bossId === 'kaga' && b.phase >= 3 && (game.save.upgrades.parryWindow || 0) > 0 && Math.random() < 0.35) {
@@ -816,8 +1240,21 @@ window.KP = window.KP || {};
             b.attackHit = false;
             b.moveIdx = (b.moveIdx + 1) % 3;
             b.unparryable = (b.moveIdx === 2);
-            b.stateTimer = b.unparryable ? 0.62 : 0.48;
-            if (b.unparryable) KP.audio.playDangerFlash();
+            b.stateTimer = b.unparryable ? 0.66 : 0.54;
+            if (b.bossId === 'power_lineman' && KP.audio.playLinemanCue) {
+              KP.audio.playLinemanCue(b.unparryable);
+            } else if (b.unparryable) {
+              KP.audio.playDangerFlash();
+            }
+            if (b.bossId === 'builder_bhai' && b.moveIdx === 2 && b.demoWarnTimer <= 0) {
+              var slabs = game.room.solids.filter(function (s) { return s.breakable; });
+              if (slabs.length > 0) {
+                var target = slabs[Math.floor(Math.random() * slabs.length)];
+                b.demoTargetSlab = target.slabId;
+                b.demoWarnTimer = 1.45;
+                this.addPop(game, target.x + target.w / 2, target.y - 16, 'DEMOLITION!', '#ff4d5a', 1.15);
+              }
+            }
           }
         }
       } else if (b.state === 'windup') {
@@ -836,14 +1273,14 @@ window.KP = window.KP || {};
         }
         if (b.stateTimer <= 0) {
           b.state = 'recover';
-          b.stateTimer = Math.max(0.45, 0.9 - b.phase * 0.14);
+          b.stateTimer = Math.max(0.65, 1.1 - b.phase * 0.14);
         }
       } else if (b.state === 'recover') {
         b.vx *= 0.82;
         b.stateTimer -= dt;
         if (b.stateTimer <= 0) {
           b.state = 'idle';
-          b.stateTimer = Math.max(0.55, 0.95 - b.phase * 0.15);
+          b.stateTimer = Math.max(0.7, 1.15 - b.phase * 0.14);
         }
       }
 
@@ -916,6 +1353,79 @@ window.KP = window.KP || {};
           b.vx = b.facing * (185 + dashBoost * 0.5);
           KP.audio.playSwing(1);
         }
+      } else if (b.bossId === 'token_serpent') {
+        if (b.moveIdx === 2) {
+          this.addStampFx(game, bx, 286, 'QUEUE JUMP!');
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx - 10, y: 274, w: 22, h: 26, vx: -195, vy: 0, dmg: 18, unparryable: true, life: 1.9 });
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx - 10, y: 274, w: 22, h: 26, vx: 195, vy: 0, dmg: 18, unparryable: true, life: 1.9 });
+          KP.audio.playDetonate(2);
+        } else {
+          var tc = b.phase >= 2 ? 2 : 1;
+          for (var tk = 0; tk < tc; tk++) {
+            game.projectiles.push({ kind: 'token', fromEnemy: true, owner: b, x: bx, y: b.y + 22 + tk * 20, w: 14, h: 10, vx: b.facing * (215 + tk * 25), vy: 0, dmg: 14, unparryable: false, life: 2.3 });
+          }
+          b.vx = b.facing * 170;
+          KP.audio.playStamp();
+        }
+      } else if (b.bossId === 'notary_twins') {
+        if (b.moveIdx === 2) {
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 274, w: 22, h: 26, vx: b.facing * 210, vy: 0, dmg: 18, unparryable: true, life: 1.8 });
+          KP.audio.playDangerFlash();
+        } else {
+          game.projectiles.push({ kind: 'stamp', fromEnemy: true, owner: b, x: bx, y: b.y + 34, w: 15, h: 10, vx: b.facing * (b.phase >= 2 ? 245 : 210), vy: 0, dmg: 15, unparryable: false, life: 2.2 });
+          b.vx = b.facing * (b.phase >= 3 ? 250 : 190);
+          KP.audio.playSwing(1);
+        }
+      } else if (b.bossId === 'power_lineman') {
+        if (b.moveIdx === 2) {
+          this.addStampFx(game, bx, 286, 'HIGH VOLT!');
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx - 10, y: 274, w: 24, h: 26, vx: -205, vy: 0, dmg: 20, unparryable: true, life: 1.8 });
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx - 10, y: 274, w: 24, h: 26, vx: 205, vy: 0, dmg: 20, unparryable: true, life: 1.8 });
+          KP.audio.playDemolish();
+        } else {
+          var sc = b.phase >= 2 ? 2 : 1;
+          for (var sp = 0; sp < sc; sp++) {
+            game.projectiles.push({ kind: 'spark', fromEnemy: true, owner: b, x: bx, y: b.y + 28 + sp * 18, w: 14, h: 10, vx: b.facing * (245 + sp * 28), vy: 0, dmg: 16, unparryable: false, life: 2.2 });
+          }
+          b.vx = b.facing * 235;
+          if (KP.audio.playLinemanCue) KP.audio.playLinemanCue(false);
+        }
+      } else if (b.bossId === 'builder_bhai') {
+        if (b.moveIdx === 2) {
+          this.addStampFx(game, bx, 286, 'BULLDOZE!');
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 26, h: 28, vx: -200, vy: 0, dmg: 20, unparryable: true, life: 1.9 });
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 26, h: 28, vx: 200, vy: 0, dmg: 20, unparryable: true, life: 1.9 });
+          KP.audio.playDemolish();
+        } else {
+          var bc = b.phase >= 3 ? 2 : 1;
+          for (var br = 0; br < bc; br++) {
+            game.projectiles.push({ kind: 'brick', fromEnemy: true, owner: b, x: bx, y: b.y + 26 + br * 20, w: 16, h: 9, vx: b.facing * (220 + br * 30), vy: 0, dmg: 16, unparryable: false, life: 2.2 });
+          }
+          b.vx = b.facing * 205;
+          KP.audio.playSwing(2);
+        }
+      } else if (b.bossId === 'exam_invigilator') {
+        if (b.moveIdx === 2) {
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 274, w: 24, h: 26, vx: b.facing * 220, vy: 0, dmg: 18, unparryable: true, life: 1.8 });
+          KP.audio.playDangerFlash();
+        } else {
+          game.projectiles.push({ kind: 'chalk', fromEnemy: true, owner: b, x: bx, y: b.y + 30, w: 12, h: 6, vx: b.facing * (245 + b.phase * 15), vy: 0, dmg: 14, unparryable: false, life: 2.2 });
+          KP.audio.playSwing(0);
+        }
+      } else if (b.bossId === 'pralaya_auditor') {
+        if (b.moveIdx === 2) {
+          this.addStampFx(game, bx, 284, 'AUDIT!');
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 24, h: 28, vx: -225, vy: 0, dmg: 22, unparryable: true, life: 2.0 });
+          game.projectiles.push({ kind: 'shock', fromEnemy: true, owner: b, x: bx, y: 272, w: 24, h: 28, vx: 225, vy: 0, dmg: 22, unparryable: true, life: 2.0 });
+          KP.audio.playDetonate(3);
+        } else {
+          var dc = b.phase >= 2 ? 2 : 1;
+          for (var di = 0; di < dc; di++) {
+            game.projectiles.push({ kind: 'debt', fromEnemy: true, owner: b, x: bx, y: b.y + 24 + di * 22, w: 14, h: 14, vx: b.facing * (230 + di * 26), vy: 0, dmg: 16, unparryable: false, life: 2.4 });
+          }
+          b.vx = b.facing * 205;
+          KP.audio.playSwing(1);
+        }
       }
     },
 
@@ -950,16 +1460,30 @@ window.KP = window.KP || {};
             }
           }
         } else {
-          // Reflected projectile hits enemies or boss!
+          // Reflected projectile hits enemies or ANY active boss (incl. Notary Twins & Token Serpent's called token)!
           var hit = false;
-          if (game.boss && !game.boss.dead && KP.aabb(pr, game.boss)) {
-            game.boss.hp -= pr.dmg;
-            game.boss.hitFlash = 0.14;
-            this.applyThappa(game, game.boss, 2);
+          if (game.boss && !game.boss.dead && game.boss.bossId === 'token_serpent' && !game.boss.queueBroken) {
+            for (var rq = 0; rq < game.boss.queueTokens.length; rq++) {
+              var rqt = game.boss.queueTokens[rq];
+              if (!rqt.broken && rqt.num === game.boss.targetToken &&
+                  KP.aabb(pr, { x: rqt.x - rqt.w / 2, y: rqt.y - rqt.h / 2, w: rqt.w, h: rqt.h })) {
+                this.breakCalledToken(game, game.boss, rqt);
+                hit = true;
+                break;
+              }
+            }
+          }
+          var pBosses = this.getActiveBosses(game);
+          for (var pb = 0; !hit && pb < pBosses.length; pb++) {
+            var rb = pBosses[pb];
+            if (rb.downed || !KP.aabb(pr, rb)) continue;
+            rb.hp -= pr.dmg;
+            rb.hitFlash = 0.14;
+            this.applyThappa(game, rb, 2);
             this.addBlood(game, pr.x, pr.y, 12, '#cf1d2f', true);
-            this.addPop(game, game.boss.x + game.boss.w / 2, game.boss.y - 10, '-' + pr.dmg, '#75fff2', 1.2);
+            this.addPop(game, rb.x + rb.w / 2, rb.y - 10, '-' + pr.dmg, '#75fff2', 1.2);
             KP.audio.playHit(true);
-            if (game.boss.hp <= 0) this.killTarget(game, game.boss, true);
+            if (rb.hp <= 0) this.killTarget(game, rb, true);
             hit = true;
           }
           for (var e = 0; !hit && e < game.enemies.length; e++) {

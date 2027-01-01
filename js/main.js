@@ -25,6 +25,7 @@ window.KP = window.KP || {};
     player: null,
     enemies: [],
     boss: null,
+    boss2: null,
     projectiles: [],
     particles: [],
     popups: [],
@@ -103,6 +104,7 @@ window.KP = window.KP || {};
       this.save = KP.resetSave();
       this.player = null;
       this.boss = null;
+      this.boss2 = null;
       this.enemies = [];
       this.projectiles = [];
       this.particles = [];
@@ -414,9 +416,18 @@ window.KP = window.KP || {};
       this.stamps = [];
       this.fxAnims = [];
       this.boss = null;
+      this.boss2 = null;
+      this.player.inkDebt = 0;
+      this.player.backdateCd = 0;
+      this.player.graceUsedRoom = false;
 
       if (this.room.bossRoom && !this.save.bossesDefeated[this.room.bossRoom]) {
-        this.boss = KP.combat.spawnBoss(this.room.bossRoom, this.save.age);
+        if (this.room.bossRoom === 'notary_twins') {
+          this.boss = KP.combat.spawnBoss('notary_twins', this.save.age, 'A');
+          this.boss2 = KP.combat.spawnBoss('notary_twins', this.save.age, 'B');
+        } else {
+          this.boss = KP.combat.spawnBoss(this.room.bossRoom, this.save.age);
+        }
         this.startDialogue(KP.getBossIntro(this.room.bossRoom, this.save));
       } else if (this.room.bossRoom === 'kaga' && (this.save.flags.pendingEnding || (this.save.bossesDefeated.kaga && !this.save.flags.endingType))) {
         // Recover final ending choice if player reloaded during Kaga's closing dialogue (supports old saves too!)
@@ -550,17 +561,44 @@ window.KP = window.KP || {};
       });
     },
 
+    _grantTotka: function (id, label) {
+      if (this.save.foundTotkas.indexOf(id) < 0) {
+        this.save.foundTotkas.push(id);
+        if (this.save.equippedTotkas.length < 3) this.save.equippedTotkas.push(id);
+      }
+      this.showBanner(label);
+    },
+
     onBossDefeated: function (bossId) {
       this.save.bossesDefeated[bossId] = true;
-      this.addKarma(bossId === 'kaga' ? 400 : 220);
+      var rewardKarma = {
+        kaga: 400, pralaya_auditor: 500, notary_twins: 300,
+        builder_bhai: 300, exam_invigilator: 290, token_serpent: 280,
+        power_lineman: 280, yaksha: 220, chappali: 220
+      }[bossId] || 220;
+      this.addKarma(rewardKarma);
+      KP.audio.playUpgrade();
+
       if (bossId === 'yaksha') {
         this.save.doubleJump = true;
         this.player.jumpsLeft = 1; // 1 extra air jump beyond ground/coyote jump
         this.showBanner('UNLOCKED: VAYU CHHALANG (DOUBLE JUMP)!');
-        KP.audio.playUpgrade();
       } else if (bossId === 'chappali') {
         this.showBanner('CHAPPALI STAMPED! ROOF GATE UNLOCKED!');
-        KP.audio.playUpgrade();
+      } else if (bossId === 'token_serpent') {
+        this._grantTotka('tatkal_token', 'REWARD: TATKAL TOKEN (+1 PARRY SEAL)!');
+      } else if (bossId === 'notary_twins') {
+        this._grantTotka('duplicate_seal', 'REWARD: DUPLICATE SEAL (35% SPLASH)!');
+      } else if (bossId === 'power_lineman') {
+        this._grantTotka('fuse_wire', 'REWARD: FUSE WIRE (PARRY SPARK)!');
+      } else if (bossId === 'builder_bhai') {
+        this._grantTotka('cement_sole', 'REWARD: CEMENTED SOLE (-45% KB)!');
+      } else if (bossId === 'exam_invigilator') {
+        this._grantTotka('grace_chit', 'REWARD: GRACE-MARK CHIT (+15 HP)!');
+      } else if (bossId === 'pralaya_auditor') {
+        this.save.flags.pralayaClearance = true;
+        this.player.inkDebt = 0;
+        this._grantTotka('pralaya_seal', 'SECRET CLEARANCE: PRALAYA SEAL!');
       } else if (bossId === 'kaga') {
         this.save.flags.pendingEnding = true;
         KP.persistSave(this.save);
@@ -797,6 +835,14 @@ window.KP = window.KP || {};
           this.startDialogue({
             lines: [
               { who: 'pa', name: 'SARKARI DOOR', tone: 500, text: 'File processing time: 30 YEARS. Current age: ' + save.age + ' yrs. Pull Tatkal +10y at a Tapri, die 3x, or pull the Audit Lever on the upper shelf!' }
+            ]
+          });
+          return;
+        }
+        if (dr.secretAuditDoor && dr.locked) {
+          this.startDialogue({
+            lines: [
+              { who: 'pa', name: 'SEALED AUDIT CHAMBER', tone: 480, text: 'Access sealed until PRALAYA (100+ YRS). Current age: ' + save.age + ' yrs. Reach 100 yrs via Tapri Tatkal (+10y) or deaths to confront the secret Pralaya Auditor.' }
             ]
           });
           return;
@@ -1162,6 +1208,27 @@ window.KP = window.KP || {};
         }
       }
       if (this.boss && !this.boss.dead) {
+        // Boss arena visual overlays (tether ribbon, gaze cone, token queue slips!)
+        if (this.boss.bossId === 'exam_invigilator' && !this.boss.lookingAway && this.boss.state !== 'stagger') {
+          var gcx = Math.round(this.boss.x + this.boss.w / 2);
+          var gcy = Math.round(this.boss.y + 18);
+          var gx2 = gcx + this.boss.facing * (this.boss.gazeRange || 230);
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 224, 122, 0.22)';
+          ctx.beginPath(); ctx.moveTo(gcx, gcy); ctx.lineTo(gx2, gcy - 36); ctx.lineTo(gx2, 300); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 224, 122, 0.55)'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.restore();
+        }
+        if (this.boss.bossId === 'notary_twins' && this.boss2 && !this.boss2.dead) {
+          ctx.save();
+          ctx.strokeStyle = (this.boss.downed || this.boss2.downed) ? '#ffe082' : '#c8282b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.round(this.boss.x + this.boss.w / 2), Math.round(this.boss.y + 38));
+          ctx.lineTo(Math.round(this.boss2.x + this.boss2.w / 2), Math.round(this.boss2.y + 38));
+          ctx.stroke();
+          ctx.restore();
+        }
         var origBx = this.boss.x, origBy = this.boss.y;
         if (this.boss.prevX !== undefined) {
           this.boss.x = KP.lerp(this.boss.prevX, this.boss.x, alpha);
@@ -1169,6 +1236,35 @@ window.KP = window.KP || {};
         }
         KP.sprites.drawBoss(ctx, this.boss, this.time, this.save.age);
         this.boss.x = origBx; this.boss.y = origBy;
+
+        // Draw Token Queue Serpent ghost slips!
+        if (this.boss.bossId === 'token_serpent' && !this.boss.queueBroken && this.boss.queueTokens) {
+          for (var qd = 0; qd < this.boss.queueTokens.length; qd++) {
+            var qtok = this.boss.queueTokens[qd];
+            if (qtok.broken) continue;
+            var isTarget = qtok.num === this.boss.targetToken;
+            var qx = Math.round(qtok.x - qtok.w / 2);
+            var qy = Math.round(qtok.y - qtok.h / 2);
+            ctx.fillStyle = qtok.hitFlash > 0 ? '#ff684a' : (isTarget ? '#efe2c6' : 'rgba(54, 78, 86, 0.88)');
+            ctx.fillRect(qx, qy, qtok.w, qtok.h);
+            ctx.strokeStyle = isTarget ? '#c8282b' : '#c9953b';
+            ctx.lineWidth = isTarget ? 2 : 1;
+            ctx.strokeRect(qx, qy, qtok.w, qtok.h);
+            ctx.fillStyle = isTarget ? '#c8282b' : '#efe2c6';
+            ctx.font = 'bold 11px "Courier New", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('#' + qtok.num, Math.round(qtok.x), Math.round(qtok.y + 4));
+          }
+        }
+      }
+      if (this.boss2 && !this.boss2.dead) {
+        var origB2x = this.boss2.x, origB2y = this.boss2.y;
+        if (this.boss2.prevX !== undefined) {
+          this.boss2.x = KP.lerp(this.boss2.prevX, this.boss2.x, alpha);
+          this.boss2.y = KP.lerp(this.boss2.prevY, this.boss2.y, alpha);
+        }
+        KP.sprites.drawBoss(ctx, this.boss2, this.time, this.save.age);
+        this.boss2.x = origB2x; this.boss2.y = origB2y;
       }
 
       var origPx = this.player.x, origPy = this.player.y;
@@ -1177,6 +1273,14 @@ window.KP = window.KP || {};
         this.player.y = KP.lerp(this.player.prevY, this.player.y, alpha);
       }
       KP.sprites.drawPlayer(ctx, this.player, this.time);
+      // Pralaya Auditor: Backdated Ink Debt pips hovering above Jhingur!
+      if ((this.player.inkDebt || 0) > 0) {
+        var dx0 = Math.round(this.player.x + this.player.w / 2 - (this.player.inkDebt * 9) / 2);
+        for (var idb = 0; idb < this.player.inkDebt; idb++) {
+          ctx.fillStyle = '#c8282b'; ctx.fillRect(dx0 + idb * 9, Math.round(this.player.y - 16), 7, 7);
+          ctx.fillStyle = '#efe2c6'; ctx.fillRect(dx0 + idb * 9 + 2, Math.round(this.player.y - 14), 3, 3);
+        }
+      }
       this.player.x = origPx; this.player.y = origPy;
 
       // Projectiles (hand-inked silhouettes instead of plain rectangles!)
@@ -1198,6 +1302,19 @@ window.KP = window.KP || {};
         } else if (proj.kind === 'shock') {
           ctx.fillStyle = KP.PAL.VERM;
           ctx.beginPath(); ctx.moveTo(-12, 12); ctx.quadraticCurveTo(0, -18, 12, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (proj.kind === 'spark') {
+          ctx.fillStyle = proj.fromEnemy ? '#75fff2' : '#ffe082';
+          ctx.fillRect(-7, -3, 14, 6);
+          ctx.fillRect(-3, -6, 6, 12);
+        } else if (proj.kind === 'brick' || proj.kind === 'rubble') {
+          ctx.fillStyle = proj.kind === 'brick' ? '#9c3e2c' : '#6e5e4d';
+          ctx.fillRect(-proj.w / 2, -proj.h / 2, proj.w, proj.h); ctx.strokeRect(-proj.w / 2, -proj.h / 2, proj.w, proj.h);
+        } else if (proj.kind === 'chalk') {
+          ctx.fillStyle = proj.fromEnemy ? '#efe2c6' : '#75fff2';
+          ctx.fillRect(-6, -2, 12, 4); ctx.strokeRect(-6, -2, 12, 4);
+        } else if (proj.kind === 'debt') {
+          ctx.fillStyle = proj.fromEnemy ? '#c8282b' : '#75fff2';
+          ctx.fillRect(-7, -7, 14, 14); ctx.strokeStyle = '#efe2c6'; ctx.strokeRect(-7, -7, 14, 14);
         } else {
           ctx.fillStyle = proj.fromEnemy ? KP.PAL.BRASS : KP.PAL.PAPER;
           ctx.fillRect(-proj.w / 2, -proj.h / 2, proj.w, proj.h); ctx.strokeRect(-proj.w / 2, -proj.h / 2, proj.w, proj.h);
@@ -1255,6 +1372,45 @@ window.KP = window.KP || {};
       }
 
       ctx.restore(); // camera
+
+      // Power-Cut Lineman BLACKOUT darkness veil (drawn AFTER world, BEFORE glint/spark overlay!)
+      if (this.boss && !this.boss.dead && this.boss.bossId === 'power_lineman' && this.boss.blackout && this.boss.flickerTimer <= 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(4, 3, 10, 0.94)';
+        ctx.fillRect(0, 0, KP.W, KP.H);
+        // Emergency dim glow around Jhingur so player keeps spatial footing
+        var ppx = Math.round(this.player.x + this.player.w / 2 - rCamX);
+        var ppy = Math.round(this.player.y + 16);
+        var pg = ctx.createRadialGradient(ppx, ppy, 8, ppx, ppy, 68);
+        pg.addColorStop(0, 'rgba(242, 212, 133, 0.16)');
+        pg.addColorStop(1, 'rgba(4, 3, 10, 0)');
+        ctx.fillStyle = pg;
+        ctx.fillRect(ppx - 72, ppy - 72, 144, 144);
+        // Subtle emergency floor line & player outline so footing stays fair during blackout
+        ctx.fillStyle = 'rgba(117, 255, 242, 0.14)';
+        ctx.fillRect(0, 300, KP.W, 2);
+        KP.sprites.drawPlayer(ctx, {
+          x: this.player.x - rCamX, y: this.player.y, w: this.player.w, h: this.player.h,
+          vx: this.player.vx, vy: this.player.vy, facing: this.player.facing,
+          onGround: this.player.onGround, state: this.player.state,
+          animKey: this.player.animKey, animTime: this.player.animTime, invuln: this.player.invuln
+        }, this.time);
+        // Crisp parry glint / red ! drawn BRIGHT on top of blackout so player parries by glint & sound!
+        var blx = Math.round(this.boss.x + this.boss.w / 2 - rCamX + this.boss.facing * 16);
+        var bly = Math.round(this.boss.y - 14);
+        if (this.boss.state === 'windup') {
+          KP.sprites._drawTelegraph(ctx, blx, bly, this.boss.unparryable, this.time);
+        }
+        // Subtle live wire headlamp dot + sparks visible in the dark!
+        ctx.fillStyle = '#75fff2';
+        ctx.fillRect(Math.round(this.boss.x + this.boss.w / 2 - rCamX + this.boss.facing * 8), Math.round(this.boss.y + 6), 4, 4);
+        for (var spk = 0; spk < this.projectiles.length; spk++) {
+          var sp = this.projectiles[spk];
+          ctx.fillStyle = sp.unparryable ? '#ff4d5a' : '#75fff2';
+          ctx.fillRect(Math.round(sp.x - rCamX), Math.round(sp.y), sp.w, sp.h);
+        }
+        ctx.restore();
+      }
       ctx.restore(); // shake
 
       KP.ui.drawHUD(ctx, this);
