@@ -1,11 +1,11 @@
 :root {
-  --bg: #110c0b;
-  --panel: rgba(23, 17, 16, 0.96);
+  --bg: #0f0b17;
+  --panel: rgba(20, 16, 29, 0.96);
   --brass: #c9953b;
   --ink-red: #9e2629;
   --teal: #e5be6a;
   --paper: #efe2c6;
-  --muted-text: #c2b29a;
+  --muted-text: #b8aac4;
   --sat: env(safe-area-inset-top, 0px);
   --sar: env(safe-area-inset-right, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
@@ -45,8 +45,10 @@ html, body {
 
 #game {
   display: block;
-  background: #140f0d;
-  box-shadow: 0 0 0 2px #3b2a1e, 0 18px 60px rgba(0, 0, 0, 0.85);
+  background: #14101d;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  box-shadow: 0 0 0 2px #362d47, 0 18px 60px rgba(0, 0, 0, 0.85);
   outline: none;
   touch-action: none;
 }

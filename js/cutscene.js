@@ -425,7 +425,7 @@ window.KP = window.KP || {};
       } else {
         KP.sprites.drawPlayer(ctx, {
           x: jx - 9, y: 226, w: 18, h: 32, vx: 0, vy: 0,
-          facing: 1, onGround: true, state: 'idle', invuln: 0
+          facing: 1, onGround: true, state: 'idle', animKey: 'jhingur_idle', animTime: lt, invuln: 0
         }, lt);
       }
       if (p > 0.32 && p < 0.56) {

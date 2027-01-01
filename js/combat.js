@@ -37,6 +37,9 @@ window.KP = window.KP || {};
         parryActive: 0,
         invuln: 0,
         attackHitIds: {},
+        attackDur: 0.16,
+        animKey: 'jhingur_idle',
+        animTime: 0,
         hitFlash: 0
       };
     },
@@ -93,6 +96,8 @@ window.KP = window.KP || {};
         attackCd: 0.6 + Math.random() * 0.6,
         unparryable: false,
         attackHit: false,
+        animKey: def.type === 'vetal' ? 'enemy_vetal' : '',
+        animTime: 0,
         hitFlash: 0,
         dead: false,
         habits: def.habits || null
@@ -126,6 +131,8 @@ window.KP = window.KP || {};
         moveIdx: 0,
         unparryable: false,
         attackHit: false,
+        animKey: 'boss_' + bossId,
+        animTime: 0,
         hitFlash: 0,
         dead: false,
         finishTimer: 0
@@ -179,6 +186,7 @@ window.KP = window.KP || {};
     addStampFx: function (game, x, y, text) {
       if (game.stamps.length >= MAX_STAMPS) game.stamps.shift();
       game.stamps.push({ x: x, y: y, text: text || 'CANCELLED', life: 0.65, maxLife: 0.65 });
+      if (game.spawnFx) game.spawnFx('fx_death', x, y + 20, 0.5, 0.9);
     },
 
     hitstop: function (game, sec, shake) {
@@ -355,6 +363,7 @@ window.KP = window.KP || {};
       var tx = t.x + t.w / 2;
       var ty = t.y + t.h / 2;
       this.addBlood(game, tx, ty, isBoss ? 48 : 22, '#cf1d2f', true);
+      if (game.spawnFx) game.spawnFx('fx_death', tx, t.y + t.h, 0.52, isBoss ? 1.55 : 1.0);
       this.addPop(game, tx, ty - 14, isBoss ? 'STAMPED!' : 'DHISHUM!', '#ffe082', isBoss ? 1.4 : 1.0);
 
       if (isBoss) {
@@ -445,7 +454,8 @@ window.KP = window.KP || {};
         p.state = 'attack';
         p.comboStep = p.comboWindow > 0 ? (p.comboStep + 1) % 3 : 0;
         p.comboWindow = 0.56;
-        p.stateTimer = p.comboStep === 2 ? 0.24 : 0.16;
+        p.attackDur = p.comboStep === 2 ? 0.24 : 0.17;
+        p.stateTimer = p.attackDur;
         p.attackHitIds = {};
         p.vx = p.facing * 55;
         save.flags.lastHabits.attacks++;
@@ -528,14 +538,26 @@ window.KP = window.KP || {};
         p.coyote = 0.1; // 100ms coyote time
       }
 
-      // Active attack hitbox check
-      if (p.state === 'attack') {
-        var range = p.comboStep === 2 ? 42 : 34;
+      // Advance player local animation clip timer BEFORE hitbox-frame check!
+      var pAnimKey = p.state === 'attack' ? (p.comboStep === 2 ? 'jhingur_attack2' : 'jhingur_attack')
+        : (p.state === 'hurt' ? 'jhingur_hurt'
+        : (p.state === 'parry' ? 'jhingur_parry'
+        : (p.state === 'dash' ? 'jhingur_dash'
+        : (p.state === 'detonate' ? 'jhingur_detonate'
+        : (p.state === 'heal' ? 'jhingur_heal'
+        : (!p.onGround ? (p.vy > 40 ? 'jhingur_fall' : 'jhingur_jump')
+        : (Math.abs(p.vx) > 15 ? 'jhingur_walk' : 'jhingur_idle')))))));
+      if (KP.anim) KP.anim.stepEntity(p, pAnimKey, dt);
+
+      // Active attack hitbox synced directly to sprite attack slash frames (Attack1 f2, Attack2 f2..f3)!
+      var atkActive = p.state === 'attack' && (!KP.anim || KP.anim.isHitActive(pAnimKey, p.animTime, p.stateTimer, p.attackDur || 0.17));
+      if (atkActive) {
+        var range = p.comboStep === 2 ? 62 : 56;
         var hb = {
           x: p.facing > 0 ? p.x + p.w - 4 : p.x - range + 4,
-          y: p.y + 2,
+          y: p.comboStep === 2 ? p.y - 12 : p.y - 4,
           w: range,
-          h: 28
+          h: p.comboStep === 2 ? 44 : 36
         };
         var dmg = p.comboStep === 2 ? 26 : 16;
 
@@ -641,8 +663,11 @@ window.KP = window.KP || {};
           }
         } else if (e.state === 'attack') {
           e.stateTimer -= dt;
-          if (!e.attackHit && e.type !== 'auntie') {
-            var reach = { x: e.x - 8, y: e.y, w: e.w + 16, h: e.h };
+          var eAtkActive = e.type !== 'vetal' || !KP.anim || KP.anim.isHitActive('enemy_vetal_attack', e.animTime, e.stateTimer, 0.22);
+          if (!e.attackHit && e.type !== 'auntie' && eAtkActive) {
+            var reach = e.type === 'vetal'
+              ? { x: e.facing > 0 ? e.x + 2 : e.x - 36, y: e.y - 4, w: e.w + 34, h: e.h + 4 }
+              : { x: e.x - 8, y: e.y, w: e.w + 16, h: e.h };
             if (KP.aabb(reach, p)) {
               e.attackHit = true;
               this.damagePlayer(game, e.dmg, e.x + e.w / 2, e.unparryable, e);
@@ -679,7 +704,7 @@ window.KP = window.KP || {};
                   e.state = 'windup';
                   var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop');
                   e.unparryable = canRed && Math.random() < 0.36;
-                  e.stateTimer = e.unparryable ? 0.56 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : 0.46);
+                  e.stateTimer = e.unparryable ? 0.56 : (e.type === 'vetal' ? 0.5 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : 0.46));
                   if (e.unparryable) KP.audio.playDangerFlash();
                 }
               }
@@ -689,6 +714,20 @@ window.KP = window.KP || {};
             if (e.x < e.patrol[0]) e.facing = 1;
             if (e.x > e.patrol[1]) e.facing = -1;
           }
+        }
+
+        // Advance per-enemy local animation timer! (Vetal holds attack clip continuously across windup f0..5 -> swing f6..7)
+        if (KP.anim) {
+          var eKey;
+          if (e.type === 'vetal') {
+            eKey = (e.state === 'windup' || e.state === 'attack') ? 'enemy_vetal_attack'
+              : (e.state === 'guard' ? 'enemy_vetal_guard'
+              : (e.state === 'stagger' || e.hitFlash > 0 ? 'enemy_vetal_hurt'
+              : (Math.abs(e.vx) > 8 ? 'enemy_vetal_walk' : 'enemy_vetal')));
+          } else {
+            eKey = 'enemy_' + (e.type === 'traffic_cop' ? 'cop' : (e.type === 'stamp_clerk' ? 'clerk' : (e.type === 'crow_scout' ? 'crow' : e.type)));
+          }
+          KP.anim.stepEntity(e, eKey, dt);
         }
 
         e.x += e.vx * dt;
@@ -815,6 +854,10 @@ window.KP = window.KP || {};
       if (b.y + b.h >= 300) {
         b.y = 300 - b.h;
         b.vy = 0;
+      }
+      if (KP.anim) {
+        var bKey = b.state === 'attack' || b.state === 'windup' ? ('boss_' + b.bossId + '_attack') : ('boss_' + b.bossId);
+        KP.anim.stepEntity(b, bKey, dt);
       }
     },
 

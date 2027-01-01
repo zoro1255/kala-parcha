@@ -6,15 +6,15 @@ window.KP = window.KP || {};
 
   function handbillBox(ctx, x, y, w, h, fill, outer, seed) {
     ctx.save();
-    ctx.fillStyle = fill || 'rgba(23, 17, 16, 0.92)';
-    KP.ink.wobbleRectPath(ctx, x, y, w, h, seed || Math.round(x + y), 1.0);
-    ctx.fill();
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = fill || 'rgba(20, 16, 29, 0.94)';
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
     ctx.strokeStyle = outer || KP.PAL.BRASS;
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeRect(Math.round(x) + 1, Math.round(y) + 1, Math.round(w) - 2, Math.round(h) - 2);
     ctx.strokeStyle = 'rgba(200, 40, 43, 0.55)';
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(x + 3.5, y + 3.5, w - 7, h - 7);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(x) + 3.5, Math.round(y) + 3.5, Math.round(w) - 7, Math.round(h) - 7);
     ctx.restore();
   }
 
@@ -27,8 +27,8 @@ window.KP = window.KP || {};
       ctx.fillStyle = pal.tileDark; ctx.fillRect(0, 300, 640, 60);
       ctx.fillStyle = pal.tileTop; ctx.fillRect(0, 300, 640, 4);
 
-      KP.sprites.drawPlayer(ctx, { x: 222, y: 268, w: 18, h: 32, vx: 0, vy: 0, facing: 1, onGround: true, state: 'idle', invuln: 0 }, t);
-      KP.sprites.drawBoss(ctx, { bossId: 'kaga', x: 470, y: 216, w: 42, h: 84, facing: -1, phase: 1, state: 'idle', hitFlash: 0, thappa: 0 }, t, 0);
+      KP.sprites.drawPlayer(ctx, { x: 222, y: 268, w: 18, h: 32, vx: 0, vy: 0, facing: 1, onGround: true, state: 'idle', animKey: 'jhingur_idle', animTime: t, invuln: 0 }, t);
+      KP.sprites.drawBoss(ctx, { bossId: 'kaga', x: 470, y: 216, w: 42, h: 84, facing: -1, phase: 1, state: 'idle', animKey: 'boss_kaga', animTime: t, hitFlash: 0, thappa: 0 }, t, 0);
 
       // Aged handbill poster title card (real woodblock aesthetic!)
       handbillBox(ctx, 132, 22, 376, 114, 'rgba(239, 226, 198, 0.96)', '#171110', 11);
@@ -114,16 +114,16 @@ window.KP = window.KP || {};
         }
       }
 
-      // Top-right: File Age stamp (shifted clear of SVG mute/pause icons!)
+      // Top-right: File Age stamp (shifted clear of SVG mute/pause icons, widened for full room names!)
       var isPralaya = save.age >= 100;
-      handbillBox(ctx, 378, 8, 148, 38, isPralaya ? 'rgba(68, 16, 18, 0.94)' : 'rgba(23, 17, 16, 0.9)', isPralaya ? KP.PAL.VERM : KP.PAL.BRASS, 44);
+      handbillBox(ctx, 358, 8, 168, 38, isPralaya ? 'rgba(68, 16, 18, 0.94)' : 'rgba(20, 16, 29, 0.92)', isPralaya ? KP.PAL.VERM : KP.PAL.BRASS, 44);
       ctx.textAlign = 'right';
       ctx.fillStyle = isPralaya ? '#f2a49c' : KP.PAL.PAPER;
       ctx.font = 'bold 10px Georgia, serif';
       ctx.fillText('AGE ' + save.age + 'Y  [' + KP.getEraLabel(save.age) + ']', 518, 23);
       ctx.fillStyle = KP.PAL.OCHRE;
       ctx.font = '8px "Trebuchet MS", sans-serif';
-      ctx.fillText(game.room.name.slice(0, 22), 518, 36);
+      ctx.fillText(game.room.name.slice(0, 28), 518, 36);
 
       // Compact keyboard/gamepad strip (hidden in touch mode / non-play states)
       if (game.mode === 'play' && inp.mode !== 'touch') {

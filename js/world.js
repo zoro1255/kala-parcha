@@ -1,16 +1,203 @@
-/* KALA PARCHA - Unified Kalighat-ink & woodblock handbill room/background renderer */
+/* KALA PARCHA - Dark side-view pixel-art world + real indoor interiors (GothicVania CC0 + custom Patal props) */
 window.KP = window.KP || {};
 
 (function (KP) {
   'use strict';
 
+  function pxRect(ctx, x, y, w, h, fill, outline) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    if (outline) {
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w) - 1, Math.round(h) - 1);
+    }
+  }
+
+  function drawBrickWall(ctx, pal, wallCol, mortarCol, h) {
+    ctx.fillStyle = wallCol;
+    ctx.fillRect(0, 0, KP.W, h);
+    ctx.fillStyle = mortarCol;
+    for (var y = 0; y < h; y += 16) {
+      ctx.fillRect(0, y, KP.W, 1);
+      var off = ((y / 16) % 2) * 16;
+      for (var x = off; x < KP.W; x += 32) {
+        ctx.fillRect(x, y, 1, 16);
+      }
+    }
+  }
+
   var World = {
     drawBackground: function (ctx, room, camX, t, age, pal, moonXOverride) {
-      var INK = KP.PAL.INK;
-      var PAPER = KP.PAL.PAPER;
-      var VERM = KP.PAL.VERM;
+      ctx.imageSmoothingEnabled = false;
+      if (room.indoor) {
+        this._drawInterior(ctx, room, camX, t, age, pal);
+      } else {
+        this._drawOutdoorSky(ctx, room, camX, t, age, pal, moonXOverride);
+      }
+      // Subtle pixel dust/ash flecks
+      var count = age >= 100 ? 28 : (room.indoor ? 10 : (age >= 30 ? 14 : 8));
+      for (var p = 0; p < count; p++) {
+        var px = Math.round(((p * 97 + t * (age >= 100 ? 30 : 9)) % KP.W));
+        var py = Math.round(((p * 53 + t * (age >= 100 ? 18 : 6)) % 296));
+        ctx.fillStyle = age >= 100 ? '#c8282b' : (room.indoor ? 'rgba(232,216,184,0.22)' : 'rgba(232,216,184,0.32)');
+        ctx.fillRect(px, py, age >= 100 ? 2 : 1, age >= 100 ? 2 : 1);
+      }
+      if (KP.anim) KP.anim.drawPaperGrain(ctx, KP.W, KP.H, age >= 100 ? 0.1 : 0.04);
+    },
 
-      // Soft painted sky wash (no harsh digital stripes)
+    // Real indoor rooms: NO moon, NO outdoor skyline!
+    _drawInterior: function (ctx, room, camX, t, age, pal) {
+      var kind = room.interiorKind || 'office';
+      var wall = kind === 'stepwell' ? '#132126' : (kind === 'echo_court' ? '#1e1624' : '#1b1826');
+      var mortar = kind === 'stepwell' ? '#0c1518' : '#120f1a';
+      drawBrickWall(ctx, pal, wall, mortar, 300);
+
+      var winImg = KP.anim ? KP.anim.getEnv('window') : null;
+      var pilImg = KP.anim ? KP.anim.getEnv('pillar') : null;
+      var altImg = KP.anim ? KP.anim.getEnv('altar') : null;
+      var statImg = KP.anim ? KP.anim.getEnv('statue') : null;
+      var sconcImg = KP.anim ? KP.anim.getEnv('sconce') : null;
+      var colImg = KP.anim ? KP.anim.getEnv('column') : null;
+      var off = Math.round(-(camX * 0.28));
+
+      // Heavy timber/stone interior ceiling & rafters (locks room visually indoors!)
+      pxRect(ctx, 0, 0, KP.W, 24, '#0f0c16');
+      ctx.fillStyle = '#2a2236';
+      ctx.fillRect(0, 22, KP.W, 3);
+      for (var rx = (off % 80) - 80; rx < KP.W + 80; rx += 80) {
+        pxRect(ctx, rx, 24, 14, 14, '#16111e');
+        ctx.fillStyle = '#2e253d';
+        ctx.fillRect(rx, 36, 14, 2);
+      }
+
+      if (kind === 'office') {
+        // Sarkari Underworld Office Interior: arched gothic windows + iron filing cabinets + hanging brass lamps!
+        if (winImg) {
+          for (var wx = off + 48; wx < KP.W; wx += 240) {
+            ctx.save(); ctx.globalAlpha = 0.72;
+            ctx.drawImage(winImg, Math.round(wx), 52, 160, 192);
+            ctx.restore();
+          }
+        }
+        // Rows of dark olive-iron Sarkari filing cabinets lining the back wall
+        var cabOff = Math.round(-(camX * 0.45));
+        for (var cx = (cabOff % 96) - 48; cx < KP.W + 64; cx += 96) {
+          pxRect(ctx, cx, 196, 38, 104, '#242b2e', '#0d0b14');
+          for (var dr = 0; dr < 4; dr++) {
+            pxRect(ctx, cx + 4, 202 + dr * 23, 30, 18, '#2d373b', '#14191c');
+            ctx.fillStyle = '#c9953b';
+            ctx.fillRect(cx + 15, 209 + dr * 23, 8, 3);
+            ctx.fillStyle = '#d9c9b4';
+            ctx.fillRect(cx + 14, 204 + dr * 23, 10, 3);
+          }
+        }
+        // Hanging green-shaded / brass bureaucratic ceiling lamps + pixel light cones
+        for (var lx = (off % 160) + 80; lx < KP.W + 80; lx += 160) {
+          ctx.fillStyle = '#0e0a14'; ctx.fillRect(lx, 24, 2, 40);
+          pxRect(ctx, lx - 10, 64, 22, 6, '#3b5244', '#0e0a14');
+          ctx.fillStyle = '#f2d485'; ctx.fillRect(lx - 4, 70, 10, 3);
+          ctx.fillStyle = age >= 100 ? 'rgba(200,40,43,0.1)' : 'rgba(242,212,133,0.09)';
+          ctx.beginPath(); ctx.moveTo(lx - 10, 72); ctx.lineTo(lx + 12, 72); ctx.lineTo(lx + 44, 300); ctx.lineTo(lx - 42, 300); ctx.closePath(); ctx.fill();
+        }
+        // Wooden wall wainscoting along lower hall
+        pxRect(ctx, 0, 260, KP.W, 40, '#1d1624');
+        ctx.fillStyle = '#4a3832'; ctx.fillRect(0, 258, KP.W, 3);
+      } else if (kind === 'court') {
+        // Audit Gate Courtroom Interior (Yaksha): vaulted gothic arches + pillars + altar podium + sconces!
+        if (winImg) {
+          ctx.drawImage(winImg, 60, 44, 160, 192);
+          ctx.drawImage(winImg, 420, 44, 160, 192);
+        }
+        if (pilImg) {
+          ctx.drawImage(pilImg, 0, 24, 128, 192);
+          ctx.drawImage(pilImg, 512, 24, 128, 192);
+          ctx.fillStyle = '#1b1526';
+          ctx.fillRect(28, 216, 72, 84);
+          ctx.fillRect(540, 216, 72, 84);
+        }
+        if (altImg) {
+          ctx.drawImage(altImg, 256, 108, 128, 192);
+        }
+        // Dark courtroom bench rail & crimson velvet drapery
+        pxRect(ctx, 132, 258, 376, 42, '#21192b', '#0d0914');
+        ctx.fillStyle = '#7a1f28';
+        ctx.fillRect(160, 26, 20, 120);
+        ctx.fillRect(460, 26, 20, 120);
+        ctx.fillStyle = '#c9953b';
+        ctx.fillRect(160, 144, 20, 3);
+        ctx.fillRect(460, 144, 20, 3);
+        // Flickering candle flame sprites on sconces!
+        if (KP.anim) {
+          KP.anim.draw(ctx, 'fx_fireball', t * 9, 170, 198, 0.52, 1);
+          KP.anim.draw(ctx, 'fx_fireball', t * 9 + 1, 470, 198, 0.52, 1);
+        }
+      } else if (kind === 'stepwell') {
+        // Subterranean Stepwell (Baoli): recessed geometric stairs + damp stone pillars + wall torches!
+        var stOff = Math.round(-(camX * 0.25));
+        for (var sy = 0; sy < 7; sy++) {
+          var sh = 26;
+          var y = 40 + sy * sh;
+          pxRect(ctx, 0, y, KP.W, sh, sy % 2 === 0 ? '#162930' : '#122126');
+          for (var sx = (stOff % 128) - 64; sx < KP.W + 128; sx += 128) {
+            // Classic Indian stepwell criss-cross triangle stair motif!
+            ctx.fillStyle = '#0c181c';
+            ctx.fillRect(sx + 8, y + 6, 48, sh - 8);
+            ctx.fillStyle = '#244147';
+            for (var step = 0; step < 4; step++) {
+              ctx.fillRect(sx + 10 + step * 8, y + 8 + step * 4, 42 - step * 10, 3);
+            }
+          }
+        }
+        if (colImg) {
+          for (var k = 0; k < 5; k++) {
+            var px = Math.round(off + k * 210);
+            ctx.save(); ctx.globalAlpha = 0.65;
+            ctx.drawImage(colImg, px, 24, 114, 276);
+            ctx.restore();
+          }
+        }
+        if (sconcImg) {
+          for (var scx = off + 130; scx < KP.W; scx += 190) {
+            ctx.drawImage(sconcImg, Math.round(scx), 80, 64, 192);
+            if (KP.anim) {
+              ctx.save(); ctx.globalAlpha = 0.85;
+              KP.anim.draw(ctx, 'fx_fireball', t * 10 + scx * 0.02, Math.round(scx) + 29, 187, 0.36, 1);
+              ctx.restore();
+            }
+          }
+        }
+      } else {
+        // Echo Court Interior (Chappali): grand dark grievance court w/ statue plinths, altar & crimson banners!
+        if (winImg) ctx.drawImage(winImg, 240, 36, 160, 192);
+        if (statImg) {
+          ctx.drawImage(statImg, 108, 108, 80, 192);
+          ctx.drawImage(statImg, 452, 108, 80, 192);
+        }
+        if (pilImg) {
+          ctx.drawImage(pilImg, -8, 24, 128, 192);
+          ctx.drawImage(pilImg, 520, 24, 128, 192);
+          ctx.fillStyle = '#1b1526';
+          ctx.fillRect(20, 216, 72, 84);
+          ctx.fillRect(548, 216, 72, 84);
+        }
+        if (altImg) ctx.drawImage(altImg, 256, 108, 128, 192);
+        ctx.fillStyle = '#821c27';
+        ctx.fillRect(202, 24, 18, 152);
+        ctx.fillRect(420, 24, 18, 152);
+        if (KP.anim) {
+          KP.anim.draw(ctx, 'fx_fireball', t * 9, 211, 198, 0.5, 1);
+          KP.anim.draw(ctx, 'fx_fireball', t * 9 + 1.5, 429, 198, 0.5, 1);
+        }
+      }
+
+      // Dark bottom interior stone floor apron
+      ctx.fillStyle = 'rgba(10, 7, 15, 0.35)';
+      ctx.fillRect(0, 24, KP.W, 12);
+    },
+
+    // Outdoor parallax city night skyline (pixel-snapped, NO anti-aliased Bezier mush!)
+    _drawOutdoorSky: function (ctx, room, camX, t, age, pal, moonXOverride) {
       var sky = ctx.createLinearGradient(0, 0, 0, 300);
       sky.addColorStop(0, pal.skyTop);
       sky.addColorStop(0.68, pal.skyBot);
@@ -18,124 +205,94 @@ window.KP = window.KP || {};
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, KP.W, 300);
 
-      // Hand-inked true-path crescent moon / Pralaya red audit seal (100% transparent to sky gradient!)
-      var mx = moonXOverride !== undefined ? moonXOverride : (328 - camX * 0.05);
-      var my = moonXOverride !== undefined ? 58 : 74;
-      var mR = age >= 100 ? 30 : 25;
+      // Crisp pixel stars
+      var srng = KP.makeRng(712);
+      for (var st = 0; st < 28; st++) {
+        var sx = Math.floor(srng() * KP.W);
+        var sy = Math.floor(srng() * 145);
+        ctx.fillStyle = st % 4 === 0 ? '#e5d4b3' : '#85779c';
+        ctx.fillRect(sx, sy, st % 5 === 0 ? 2 : 1, st % 5 === 0 ? 2 : 1);
+      }
+
+      // True-path crisp pixel crescent moon / Pralaya seal
+      var mx = Math.round(moonXOverride !== undefined ? moonXOverride : (328 - camX * 0.05));
+      var my = Math.round(moonXOverride !== undefined ? 58 : 74);
+      var mR = age >= 100 ? 28 : 23;
       var mAng = 0.24 * Math.PI;
       var mCx = age >= 100 ? mR * 0.42 : -mR * 0.04;
       ctx.save();
       ctx.translate(mx, my);
       ctx.rotate(-0.3);
-      ctx.fillStyle = age >= 100 ? VERM : KP.mixColor(PAPER, '#d98462', KP.clamp(age / 100, 0, 1));
+      ctx.fillStyle = age >= 100 ? '#c8282b' : KP.mixColor('#efe2c6', '#d98462', KP.clamp(age / 100, 0, 1));
       ctx.beginPath();
       ctx.arc(0, 0, mR, mAng, -mAng, false);
       ctx.quadraticCurveTo(mCx, 0, Math.cos(mAng) * mR, Math.sin(mAng) * mR);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
-      // Subtle Kalighat brush shading inside moon belly
-      ctx.strokeStyle = age >= 100 ? 'rgba(23,17,16,0.35)' : 'rgba(125,105,68,0.28)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.arc(0, 0, mR - 4.5, 0.55 * Math.PI, 1.45 * Math.PI, false);
-      ctx.stroke();
+      ctx.strokeStyle = '#0e0a14'; ctx.lineWidth = 2; ctx.stroke();
       ctx.restore();
 
-      // Far parallax hand-drawn silhouettes (varying irregular domes, cracked towers, chhatris)
-      var rng = KP.makeRng(room.area === 'sarkari' ? 202 : (room.area === 'stepwell' ? 303 : (room.area === 'roof' ? 404 : 101)));
-      var farOff = -(camX * 0.16) % 190;
-      ctx.fillStyle = pal.far;
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.2;
+      // Far parallax pixel skyline (chhatri domes / railway viaduct arches)
+      var rng = KP.makeRng(room.area === 'roof' ? 404 : 101);
+      var farOff = Math.round(-(camX * 0.16) % 180);
       for (var f = -1; f < 5; f++) {
-        var fx = Math.round(farOff + f * 190);
-        var h = 92 + Math.floor(rng() * 58);
-        var w = 58 + Math.floor(rng() * 34);
-        ctx.beginPath();
-        KP.ink.wobbleLine(ctx, fx, 300, fx + 2, 300 - h, 500 + f * 7, 1.5);
-        ctx.lineTo(fx + w, 300 - h + (rng() - 0.5) * 10);
-        ctx.lineTo(fx + w + 4, 300);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-
-        if (room.area === 'sarkari') {
-          ctx.beginPath();
-          ctx.moveTo(fx + 10, 300 - h); ctx.lineTo(fx + 10, 300 - h - 18); ctx.lineTo(fx + w - 12, 300 - h - 14); ctx.lineTo(fx + w - 10, 300 - h);
-          ctx.closePath(); ctx.fill(); ctx.stroke();
-        } else if (room.area === 'stepwell') {
-          ctx.beginPath();
-          ctx.moveTo(fx - 10, 128); ctx.lineTo(fx + 74, 134); ctx.lineTo(fx + 52, 166); ctx.lineTo(fx + 12, 162); ctx.closePath();
-          ctx.fill(); ctx.stroke();
-        } else if (room.area === 'roof') {
-          // Cracked railway bridge viaduct arches
-          ctx.fillStyle = pal.far;
-          ctx.fillRect(fx, 300 - h - 16, 108, 16);
-          ctx.fillStyle = pal.skyBot;
-          ctx.beginPath(); ctx.arc(fx + 54, 300 - h, 26, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = pal.far;
+        var fx = farOff + f * 180;
+        var h = 92 + Math.floor(rng() * 54);
+        var w = 66 + Math.floor(rng() * 32);
+        pxRect(ctx, fx, 300 - h, w, h, pal.far, '#0e0a14');
+        if (room.area === 'roof') {
+          pxRect(ctx, fx - 12, 300 - h - 14, 114, 14, pal.far, '#0e0a14');
         } else {
-          // Irregular onion/chhatri dome + spire
-          ctx.beginPath();
-          ctx.moveTo(fx + 6, 300 - h);
-          ctx.quadraticCurveTo(fx + w * 0.5, 300 - h - 42, fx + w - 6, 300 - h);
-          ctx.closePath(); ctx.fill(); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(fx + w * 0.5, 300 - h - 30); ctx.lineTo(fx + w * 0.5, 300 - h - 44); ctx.stroke();
+          // Stepped pixel onion dome + spire
+          pxRect(ctx, fx + 10, 300 - h - 10, w - 20, 10, pal.far, '#0e0a14');
+          pxRect(ctx, fx + 18, 300 - h - 20, w - 36, 10, pal.far, '#0e0a14');
+          pxRect(ctx, fx + Math.floor(w / 2) - 1, 300 - h - 34, 2, 14, '#0e0a14');
         }
       }
 
-      // Midground painted buildings + hand-drawn cracked plaster + irregular shuttered windows
+      // Midground dark pixel buildings + arched pixel windows + sagging cables
       var midRng = KP.makeRng(88);
-      var midOff = -(camX * 0.36) % 240;
+      var midOff = Math.round(-(camX * 0.36) % 220);
+      var winCol = age >= 100 ? '#c8282b' : pal.lamp;
       for (var m = -1; m < 4; m++) {
-        var bx = Math.round(midOff + m * 240);
+        var bx = midOff + m * 220;
         var bw = 132 + Math.floor(midRng() * 20);
-        var by = 180 + Math.floor(midRng() * 20);
-        ctx.fillStyle = pal.mid;
-        KP.ink.wobbleRectPath(ctx, bx, by, bw, 300 - by, 90 + m * 11, 1.8);
-        ctx.fill();
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
-        KP.ink.hatch(ctx, bx + 4, by + 6, 26, 300 - by - 8, 7, INK, 0.22);
-
-        // Irregular hand-inked arched windows (some lit, some boarded up!)
-        var winCol = age >= 100 ? VERM : pal.lamp;
+        var by = 182 + Math.floor(midRng() * 20);
+        pxRect(ctx, bx, by, bw, 300 - by, pal.mid, '#0e0a14');
+        // Roof parapet lip
+        pxRect(ctx, bx - 2, by, bw + 4, 4, pal.tile, '#0e0a14');
+        // Vertical stone shading band
+        ctx.fillStyle = 'rgba(10, 6, 16, 0.35)';
+        ctx.fillRect(bx + 2, by + 4, 20, 296 - by);
+        // Crisp lit/dark pixel windows
         for (var k = 0; k < 3; k++) {
-          var wx = bx + 18 + k * 36 + Math.floor((midRng() - 0.5) * 6);
+          var wx = bx + 18 + k * 36;
           var wy = by + 22 + (k % 2) * 8;
-          ctx.fillStyle = midRng() > 0.45 ? winCol : pal.tileDark;
-          ctx.beginPath();
-          ctx.moveTo(wx, wy + 18); ctx.lineTo(wx, wy + 6);
-          ctx.quadraticCurveTo(wx + 6, wy - 2, wx + 12, wy + 6);
-          ctx.lineTo(wx + 12, wy + 18); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+          pxRect(ctx, wx, wy, 12, 16, midRng() > 0.45 ? winCol : pal.tileDark, '#0e0a14');
+          ctx.fillStyle = '#0e0a14';
+          ctx.fillRect(wx + 5, wy, 2, 16);
+          ctx.fillRect(wx, wy + 7, 12, 2);
         }
-
-        // Sagging tangled catenary powerlines
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+        // Pixel powerline wire
+        ctx.strokeStyle = '#0e0a14'; ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(bx + bw, by + 4);
-        ctx.quadraticCurveTo(bx + bw + 52, by + 26 + age * 0.14, bx + 240, by + 10);
+        ctx.quadraticCurveTo(bx + bw + 44, by + 24 + age * 0.1, bx + 220, by + 8);
         ctx.stroke();
       }
-
-      // Subtle drifting ash/paper dust flecks
-      var count = age >= 100 ? 28 : (age >= 30 ? 14 : 7);
-      for (var p = 0; p < count; p++) {
-        var px = ((p * 97 + t * (age >= 100 ? 30 : 11)) % KP.W);
-        var py = ((p * 53 + t * (age >= 100 ? 20 : 8)) % 296);
-        ctx.fillStyle = age >= 100 ? 'rgba(200,40,43,0.6)' : 'rgba(239,226,198,0.28)';
-        ctx.fillRect(Math.round(px), Math.round(py), age >= 100 ? 3 : 2, 2);
-      }
-
-      // Real itch.io cotton-rag paper texture pass over background!
-      if (KP.anim) KP.anim.drawPaperGrain(ctx, KP.W, KP.H, age >= 100 ? 0.16 : 0.09);
     },
 
     drawRoom: function (ctx, room, camX, t, save, pal, game) {
       var age = save.age;
-      var INK = KP.PAL.INK;
-      var PAPER = KP.PAL.PAPER;
-      var VERM = KP.PAL.VERM;
-      var BRASS = KP.PAL.BRASS;
+      var INK = '#0e0a14';
+      var PAPER = '#efe2c6';
+      var VERM = '#c8282b';
+      var BRASS = '#c9953b';
+      var tileKey = room.interiorKind === 'stepwell' ? 'tileset_stepwell'
+        : (room.interiorKind === 'office' ? 'tileset_office' : 'tileset_court');
+      var tileImg = KP.anim ? (KP.anim.getEnv(tileKey) || KP.anim.getEnv('tileset')) : null;
+      var promptTag = KP.input ? KP.input.promptTag() : '[E]';
+      var bellTag = KP.input ? KP.input.bellTag() : '[J/E]';
 
       ctx.save();
       ctx.translate(-Math.round(camX), 0);
@@ -145,102 +302,92 @@ window.KP = window.KP || {};
         for (var i = 0; i < room.props.length; i++) {
           var pr = room.props[i];
           if (pr.kind === 'banner') {
-            ctx.save();
-            ctx.translate(pr.x, pr.y + 9);
-            ctx.rotate(-0.02);
-            ctx.fillStyle = age >= 60 ? '#4a2924' : '#7a2520';
-            KP.ink.wobbleRectPath(ctx, -60, -10, 120, 20, 200 + i, 1.1);
-            ctx.fill();
-            ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-            ctx.strokeStyle = BRASS; ctx.lineWidth = 0.8; ctx.strokeRect(-56, -7, 112, 14);
+            pxRect(ctx, pr.x - 62, pr.y, 124, 20, age >= 60 ? '#402226' : '#6e1e26', INK);
+            ctx.strokeStyle = BRASS; ctx.lineWidth = 1;
+            ctx.strokeRect(pr.x - 59.5, pr.y + 2.5, 119, 15);
             ctx.fillStyle = PAPER;
-            ctx.font = 'bold 8.5px Georgia, serif';
+            ctx.font = 'bold 8px "Courier New", monospace';
             ctx.textAlign = 'center';
-            ctx.fillText(pr.text, 0, 3);
-            ctx.restore();
+            ctx.fillText(pr.text, pr.x, pr.y + 13);
           } else if (pr.kind === 'puddle') {
-            ctx.fillStyle = pr.dried ? '#6e5842' : '#2f5f66';
-            ctx.beginPath(); ctx.ellipse(pr.x + pr.w / 2, pr.y + 1, pr.w / 2, 3.2, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.stroke();
-            if (pr.dried) {
-              ctx.beginPath(); KP.ink.wobbleLine(ctx, pr.x + 14, pr.y, pr.x + 68, pr.y + 2, 19, 1.5); ctx.stroke();
+            pxRect(ctx, pr.x, pr.y, pr.w, 4, pr.dried ? '#5c4b42' : '#254f5c', INK);
+            if (!pr.dried) {
+              ctx.fillStyle = '#5fa0ad';
+              ctx.fillRect(pr.x + 8, pr.y + 1, Math.round(pr.w * 0.4), 1);
             }
           } else if (pr.kind === 'pillar') {
-            ctx.fillStyle = pal.mid;
-            if (!pr.broken) {
-              KP.ink.wobbleRectPath(ctx, pr.x, pr.y, 24, 184, 55, 1.4);
-              ctx.fill();
-              ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-              KP.ink.hatch(ctx, pr.x + 14, pr.y + 6, 8, 172, 6, INK, 0.28);
-            } else {
-              ctx.beginPath();
-              ctx.moveTo(pr.x, 300); ctx.lineTo(pr.x + 2, 178); ctx.lineTo(pr.x + 10, 166);
-              ctx.lineTo(pr.x + 24, 174); ctx.lineTo(pr.x + 26, 300); ctx.closePath();
-              ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-            }
+            var ph = pr.broken ? 124 : 184;
+            var py = pr.broken ? 176 : pr.y;
+            pxRect(ctx, pr.x, py, 24, ph, pal.mid, INK);
+            ctx.fillStyle = pal.tileDark; ctx.fillRect(pr.x + 16, py + 2, 6, ph - 4);
+            ctx.fillStyle = pal.tileTop; ctx.fillRect(pr.x, py, 24, 3);
           } else if (pr.kind === 'file_stack') {
             for (var fy = 0; fy < pr.h; fy += 8) {
-              ctx.fillStyle = (fy / 8) % 2 === 0 ? KP.PAL.KHADI : KP.PAL.OCHRE;
-              var ox = Math.sin(fy * 0.4) * 2.5;
-              KP.ink.wobbleRectPath(ctx, pr.x - 18 + ox, pr.y - fy - 8, 36, 8, 300 + fy, 0.7);
-              ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+              var ox = ((fy / 8) % 2 === 0 ? -1 : 1) * 2;
+              pxRect(ctx, pr.x - 18 + ox, pr.y - fy - 8, 36, 8, (fy / 8) % 2 === 0 ? '#b8a88c' : '#8f7d60', INK);
             }
           }
         }
       }
 
-      // Chai Tapri checkpoint
+      // Chai Tapri checkpoint (kept authentic to Patal!)
       if (room.tapri) {
         KP.sprites.drawChaiTapri(ctx, room.tapri.x, room.tapri.y, t, age, pal, room.area);
       }
 
-      // Baoli stepwell water (painterly ink ripples)
+      // Baoli stepwell water (drains as valves unlock!)
       if (typeof room.waterY === 'number' && room.waterY < 298) {
-        ctx.fillStyle = age >= 50 ? 'rgba(65, 92, 78, 0.56)' : 'rgba(38, 92, 102, 0.58)';
-        ctx.fillRect(160, room.waterY, 420, 300 - room.waterY);
-        ctx.strokeStyle = 'rgba(239, 226, 198, 0.65)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        for (var wx = 160; wx <= 580; wx += 14) {
-          var wy = room.waterY + Math.sin(t * 2.6 + wx * 0.08) * 1.5;
-          if (wx === 160) ctx.moveTo(wx, wy);
-          else ctx.lineTo(wx, wy);
+        ctx.fillStyle = age >= 50 ? 'rgba(54, 86, 72, 0.56)' : 'rgba(26, 86, 98, 0.58)';
+        ctx.fillRect(160, Math.round(room.waterY), 420, 300 - Math.round(room.waterY));
+        ctx.fillStyle = '#a8dcd6';
+        for (var wx = 160; wx < 580; wx += 18) {
+          var wob = Math.round(Math.sin(t * 3 + wx * 0.1));
+          ctx.fillRect(wx, Math.round(room.waterY) + wob, 10, 2);
         }
-        ctx.stroke();
       }
 
-      // Hand-inked wooden/stone platforms with diagonal timber braces!
+      // Crisp pixel-art solid platforms (uses GothicVania CC0 stone tiles on indoor rooms!)
       for (var s = 0; s < room.solids.length; s++) {
         var so = room.solids[s];
-        ctx.fillStyle = pal.tileDark;
-        KP.ink.wobbleRectPath(ctx, so.x, so.y, so.w, so.h, 700 + s * 13, so.y >= 295 ? 0.8 : 1.0);
-        ctx.fill();
-        ctx.fillStyle = pal.tile;
-        ctx.fillRect(so.x, so.y, so.w, Math.max(4, so.h - 3));
-        ctx.fillStyle = pal.tileTop;
-        ctx.fillRect(so.x, so.y, so.w, 3.5);
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-        KP.ink.wobbleRectPath(ctx, so.x, so.y, so.w, so.h, 700 + s * 13, so.y >= 295 ? 0.8 : 1.0);
-        ctx.stroke();
-        KP.ink.hatch(ctx, so.x + 2, so.y + 5, so.w - 4, Math.min(so.h - 6, 16), 10, INK, 0.25);
-
-        // Diagonal wooden support braces on elevated catwalks
+        if (room.indoor && tileImg && so.y >= 295) {
+          for (var tx = so.x; tx < so.x + so.w; tx += 48) {
+            ctx.drawImage(tileImg, 64, 168, 48, 56, tx, so.y, 48, 56);
+          }
+          ctx.fillStyle = pal.tileTop;
+          ctx.fillRect(so.x, so.y, so.w, 2);
+        } else if (room.indoor && tileImg && so.y < 295) {
+          for (var px = so.x; px < so.x + so.w; px += 32) {
+            var pw = Math.min(32, so.x + so.w - px);
+            ctx.drawImage(tileImg, 64, 168, pw, 12, px, so.y, pw, 12);
+          }
+          ctx.strokeStyle = INK; ctx.lineWidth = 1;
+          ctx.strokeRect(so.x + 0.5, so.y + 0.5, so.w - 1, so.h - 1);
+        } else {
+          pxRect(ctx, so.x, so.y, so.w, so.h, pal.tileDark, INK);
+          ctx.fillStyle = pal.tile;
+          ctx.fillRect(so.x + 1, so.y + 1, so.w - 2, Math.max(3, so.h - 4));
+          ctx.fillStyle = pal.tileTop;
+          ctx.fillRect(so.x + 1, so.y + 1, so.w - 2, 3);
+          // Stone brick seams
+          ctx.fillStyle = INK;
+          for (var bx = so.x + 24; bx < so.x + so.w - 4; bx += 28) {
+            ctx.fillRect(bx, so.y + 4, 1, Math.min(so.h - 4, 16));
+          }
+        }
         if (so.y < 290 && so.w >= 60) {
-          ctx.strokeStyle = '#3b2419'; ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(so.x + 10, so.y + so.h); ctx.lineTo(so.x + 2, so.y + so.h + 12);
-          ctx.moveTo(so.x + so.w - 10, so.y + so.h); ctx.lineTo(so.x + so.w - 2, so.y + so.h + 12);
-          ctx.stroke();
+          ctx.fillStyle = '#2b2029';
+          ctx.fillRect(so.x + 6, so.y + so.h, 3, 10);
+          ctx.fillRect(so.x + so.w - 9, so.y + so.h, 3, 10);
         }
         if (so.label) {
           ctx.fillStyle = PAPER;
-          ctx.font = 'bold 7.5px Georgia, serif';
+          ctx.font = 'bold 7px "Courier New", monospace';
           ctx.textAlign = 'center';
           ctx.fillText(so.label, so.x + so.w / 2, so.y - 4);
         }
       }
 
-      // Doors / arched hand-drawn portals
+      // Arched wooden / stone doors
       for (var d = 0; d < room.doors.length; d++) {
         var dr = room.doors[d];
         var locked = dr.locked;
@@ -250,22 +397,9 @@ window.KP = window.KP || {};
             if (!save.bossesDefeated[dr.reqBosses[rb]]) locked = true;
           }
         }
-        ctx.save();
-        ctx.fillStyle = locked ? '#3b2420' : '#4a3122';
-        // Arched wooden doorway silhouette (no plain box!)
-        ctx.beginPath();
-        ctx.moveTo(dr.x - 3, dr.y + dr.h); ctx.lineTo(dr.x - 3, dr.y + 18);
-        ctx.quadraticCurveTo(dr.x + dr.w / 2, dr.y - 10, dr.x + dr.w + 3, dr.y + 18);
-        ctx.lineTo(dr.x + dr.w + 3, dr.y + dr.h); ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke();
-
-        ctx.fillStyle = locked ? '#1c1212' : '#121d1d';
-        ctx.beginPath();
-        ctx.moveTo(dr.x + 4, dr.y + dr.h); ctx.lineTo(dr.x + 4, dr.y + 20);
-        ctx.quadraticCurveTo(dr.x + dr.w / 2, dr.y - 2, dr.x + dr.w - 4, dr.y + 20);
-        ctx.lineTo(dr.x + dr.w - 4, dr.y + dr.h); ctx.closePath();
-        ctx.fill();
+        pxRect(ctx, dr.x - 3, dr.y + 6, dr.w + 6, dr.h - 6, locked ? '#361f24' : '#3a2b36', INK);
+        pxRect(ctx, dr.x + 2, dr.y, dr.w - 4, 8, locked ? '#4a292d' : '#4e3a47', INK);
+        pxRect(ctx, dr.x + 4, dr.y + 8, dr.w - 8, dr.h - 8, locked ? '#150d14' : '#0f1b21');
 
         if (dr.sarkariDoor) {
           ctx.save();
@@ -275,68 +409,54 @@ window.KP = window.KP || {};
           ctx.lineWidth = 2;
           ctx.strokeRect(-22, -9, 44, 18);
           ctx.fillStyle = locked ? PAPER : '#9cf0bd';
-          ctx.font = 'bold 6.5px Georgia, serif';
+          ctx.font = 'bold 6px "Courier New", monospace';
           ctx.textAlign = 'center';
           ctx.fillText(age >= 60 ? 'EXPIRED!' : (locked ? '30 YR WAIT' : 'APPROVED'), 0, 2.5);
           ctx.restore();
         } else {
-          // Wax seal dot on arch keystone
-          ctx.fillStyle = locked ? VERM : BRASS;
-          ctx.beginPath(); ctx.arc(dr.x + dr.w / 2, dr.y + 12, 4, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = INK; ctx.lineWidth = 1.2; ctx.stroke();
+          pxRect(ctx, dr.x + dr.w / 2 - 3, dr.y + 2, 6, 5, locked ? VERM : BRASS, INK);
         }
-        ctx.restore();
-
         ctx.fillStyle = locked ? '#e8958a' : PAPER;
-        ctx.font = 'bold 8px Georgia, serif';
+        ctx.font = 'bold 7.5px "Courier New", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(dr.label, dr.x + dr.w / 2, dr.y - 10);
+        ctx.fillText(dr.label, dr.x + dr.w / 2, dr.y - 6);
       }
 
-      // Yaksha brass Gate Bell (shows cooldown state so stun-lock is impossible!)
+      // Yaksha brass Gate Bell (with real cooldown indicator!)
       if (room.bell) {
         var bellCooling = game.bellTimer > 0.9;
-        var ringOff = game.bellTimer > 6.6 ? Math.sin(t * 50) * 6 : 0;
-        ctx.strokeStyle = INK; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(room.bell.x, 0); ctx.lineTo(room.bell.x, room.bell.y - 18); ctx.stroke();
-        ctx.save();
-        ctx.translate(room.bell.x, room.bell.y - 18);
-        ctx.rotate(ringOff * 0.06);
-        ctx.fillStyle = bellCooling ? '#6e583a' : BRASS;
-        ctx.beginPath();
-        ctx.moveTo(-8, 0); ctx.quadraticCurveTo(0, -4, 8, 0);
-        ctx.lineTo(15, 20); ctx.lineTo(-15, 20); ctx.closePath();
-        ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-        ctx.fillStyle = '#5c3c16'; ctx.beginPath(); ctx.arc(0, 22, 3.5, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = bellCooling ? '#d9a48a' : PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText(game.bellTimer > 0 ? ('COOLING ' + Math.ceil(game.bellTimer) + 's') : ('RING ' + KP.input.bellTag()), room.bell.x, room.bell.y + 20);
+        var ringOff = game.bellTimer > 6.6 ? Math.round(Math.sin(t * 50) * 5) : 0;
+        ctx.fillStyle = INK; ctx.fillRect(room.bell.x - 1, 24, 2, room.bell.y - 42);
+        pxRect(ctx, room.bell.x - 8 + ringOff, room.bell.y - 18, 16, 6, bellCooling ? '#5c4b36' : BRASS, INK);
+        pxRect(ctx, room.bell.x - 13 + ringOff, room.bell.y - 12, 26, 12, bellCooling ? '#5c4b36' : '#d9a44a', INK);
+        pxRect(ctx, room.bell.x - 3 + ringOff, room.bell.y, 6, 5, '#3b2419', INK);
+        ctx.fillStyle = bellCooling ? '#d9a48a' : PAPER;
+        ctx.font = 'bold 7px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(game.bellTimer > 0 ? ('COOLING ' + Math.ceil(game.bellTimer) + 's') : ('RING ' + bellTag), room.bell.x, room.bell.y + 18);
       }
 
       // Rangoli lock shrine
       if (room.puzzle && room.puzzle.kind === 'rangoli') {
         var px = room.puzzle.x, py = room.puzzle.y;
-        ctx.fillStyle = save.puzzles.rangoliSolved ? '#224a38' : '#4a2126';
-        KP.ink.wobbleRectPath(ctx, px - 18, py - 18, 36, 18, 412, 1); ctx.fill();
-        ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
-        ctx.strokeStyle = save.puzzles.rangoliSolved ? '#85dbad' : BRASS; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(px, py - 15); ctx.lineTo(px + 13, py - 9); ctx.lineTo(px, py - 3); ctx.lineTo(px - 13, py - 9); ctx.closePath(); ctx.stroke();
-        ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText(save.puzzles.rangoliSolved ? 'RANGOLI OK' : ('RANGOLI ' + KP.input.promptTag()), px, py - 24);
+        pxRect(ctx, px - 18, py - 18, 36, 18, save.puzzles.rangoliSolved ? '#1f4235' : '#421d26', INK);
+        ctx.fillStyle = save.puzzles.rangoliSolved ? '#85dbad' : BRASS;
+        ctx.fillRect(px - 6, py - 14, 12, 2);
+        ctx.fillRect(px - 2, py - 16, 4, 14);
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+        ctx.fillText(save.puzzles.rangoliSolved ? 'RANGOLI OK' : ('RANGOLI ' + promptTag), px, py - 24);
       }
 
       // Sarkari Audit Time-Skip Lever
       if (room.puzzle && room.puzzle.kind === 'sarkari_lever') {
         var lx = room.puzzle.x, ly = room.puzzle.y;
         var pulled = save.puzzles.sarkariLeverUsed || save.age >= 30;
-        ctx.fillStyle = '#3b2e26'; ctx.fillRect(lx - 10, ly - 8, 20, 8);
-        ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(lx - 10, ly - 8, 20, 8);
-        ctx.strokeStyle = KP.PAL.KHADI; ctx.lineWidth = 3;
+        pxRect(ctx, lx - 10, ly - 8, 20, 8, '#302833', INK);
+        ctx.strokeStyle = '#d9c9b4'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(lx, ly - 8); ctx.lineTo(pulled ? lx + 10 : lx - 10, ly - 24); ctx.stroke();
-        ctx.fillStyle = pulled ? '#54c788' : VERM;
-        ctx.beginPath(); ctx.arc(pulled ? lx + 10 : lx - 10, ly - 24, 5, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
-        ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-        ctx.fillText(pulled ? 'BACKDATED' : ('TIME LEVER ' + KP.input.promptTag()), lx, ly - 33);
+        pxRect(ctx, (pulled ? lx + 6 : lx - 14), ly - 28, 8, 8, pulled ? '#54c788' : VERM, INK);
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+        ctx.fillText(pulled ? 'BACKDATED' : ('TIME LEVER ' + promptTag), lx, ly - 33);
       }
 
       // Baoli brass sluice valves
@@ -344,12 +464,11 @@ window.KP = window.KP || {};
         for (var v = 0; v < room.baoliValves.length; v++) {
           var bv = room.baoliValves[v];
           var pressed = save.puzzles.baoliOrder.indexOf(bv.id) >= 0 || save.puzzles.baoliSolved;
-          ctx.fillStyle = '#2e4042'; ctx.fillRect(bv.x - 10, bv.y - 22, 20, 22);
-          ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.strokeRect(bv.x - 10, bv.y - 22, 20, 22);
-          ctx.strokeStyle = pressed ? '#85dbad' : BRASS; ctx.lineWidth = 2.2;
-          ctx.beginPath(); ctx.arc(bv.x, bv.y - 12, 7.5, 0, Math.PI * 2); ctx.stroke();
-          ctx.fillStyle = PAPER; ctx.font = 'bold 7px Georgia, serif'; ctx.textAlign = 'center';
-          ctx.fillText(pressed ? (bv.label + ' OK') : (bv.label + ' ' + KP.input.promptTag()), bv.x, bv.y - 26);
+          pxRect(ctx, bv.x - 10, bv.y - 22, 20, 22, '#24353a', INK);
+          ctx.strokeStyle = pressed ? '#85dbad' : BRASS; ctx.lineWidth = 2;
+          ctx.strokeRect(bv.x - 6, bv.y - 18, 12, 12);
+          ctx.fillStyle = PAPER; ctx.font = 'bold 6.5px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText(pressed ? (bv.label + ' OK') : (bv.label + ' ' + promptTag), bv.x, bv.y - 26);
         }
       }
 
@@ -361,20 +480,18 @@ window.KP = window.KP || {};
           var m = room.diyaMirrors[dm];
           var ok = angles[dm] === 0;
           if (ok) litCount++;
-          ctx.fillStyle = '#4a3525'; ctx.fillRect(m.x - 8, m.y - 18, 16, 18);
-          ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.strokeRect(m.x - 8, m.y - 18, 16, 18);
+          pxRect(ctx, m.x - 8, m.y - 18, 16, 18, '#382c33', INK);
           ctx.save(); ctx.translate(m.x, m.y - 26); ctx.rotate(angles[dm] * (Math.PI / 4));
-          ctx.fillStyle = BRASS; ctx.fillRect(-10, -3, 20, 6); ctx.strokeRect(-10, -3, 20, 6);
+          pxRect(ctx, -10, -3, 20, 6, BRASS, INK);
           ctx.restore();
           if (ok || save.puzzles.diyaSolved) {
-            ctx.fillStyle = '#fff0b8';
-            ctx.beginPath(); ctx.moveTo(m.x, m.y - 42 + Math.sin(t * 14 + dm)); ctx.quadraticCurveTo(m.x + 4, m.y - 34, m.x, m.y - 30); ctx.quadraticCurveTo(m.x - 4, m.y - 34, m.x, m.y - 42); ctx.fill();
+            if (KP.anim) KP.anim.draw(ctx, 'fx_fireball', t * 10 + dm, m.x, m.y - 36, 0.52, 1);
           }
-          ctx.fillStyle = ok ? '#9cf0bd' : PAPER; ctx.font = 'bold 7px Georgia, serif'; ctx.textAlign = 'center';
-          ctx.fillText(ok ? 'LIT' : ('TURN ' + KP.input.promptTag()), m.x, m.y - 46);
+          ctx.fillStyle = ok ? '#9cf0bd' : PAPER; ctx.font = 'bold 6.5px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText(ok ? 'LIT' : ('TURN ' + promptTag), m.x, m.y - 46);
         }
         if (save.puzzles.diyaSolved || litCount === 4) {
-          ctx.strokeStyle = 'rgba(239, 226, 198, 0.78)'; ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(242, 212, 133, 0.78)'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(room.diyaMirrors[0].x, room.diyaMirrors[0].y - 34);
           for (var li = 1; li < room.diyaMirrors.length; li++) ctx.lineTo(room.diyaMirrors[li].x, room.diyaMirrors[li].y - 34);
           ctx.stroke();
@@ -385,14 +502,11 @@ window.KP = window.KP || {};
       if (room.pickups) {
         for (var k = 0; k < room.pickups.length; k++) {
           var pk = room.pickups[k];
-          var pyy = pk.y + Math.sin(t * 4.5 + k) * 2.5;
-          ctx.fillStyle = pk.kind === 'totka' ? KP.PAL.INDIGO : BRASS;
-          ctx.beginPath(); ctx.arc(pk.x, pyy, 6.5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.stroke();
-          ctx.fillStyle = pk.kind === 'totka' ? VERM : PAPER;
-          ctx.fillRect(pk.x - 2, pyy - 2, 4, 4);
-          ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px Georgia, serif'; ctx.textAlign = 'center';
-          ctx.fillText(pk.label + ' ' + KP.input.promptTag(), pk.x, pyy - 12);
+          var pyy = Math.round(pk.y + Math.sin(t * 4.5 + k) * 2);
+          pxRect(ctx, pk.x - 6, pyy - 6, 12, 12, pk.kind === 'totka' ? '#2d3b54' : BRASS, INK);
+          pxRect(ctx, pk.x - 2, pyy - 2, 4, 4, pk.kind === 'totka' ? VERM : PAPER);
+          ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText(pk.label + ' ' + promptTag, pk.x, pyy - 12);
         }
       }
 
@@ -403,19 +517,16 @@ window.KP = window.KP || {};
         }
       }
 
-      // Contextual interact prompt (handbill slip tag, clamped strictly inside viewport)
+      // Contextual interact prompt (pixel tag box clamped strictly inside viewport)
       if (game.promptText && game.mode === 'play') {
-        ctx.font = 'bold 8.5px Georgia, serif';
+        ctx.font = 'bold 8px "Courier New", monospace';
         var tw = Math.ceil(ctx.measureText(game.promptText).width + 14);
         var ppx = game.player.x + game.player.w / 2;
         var boxX = KP.clamp(Math.round(ppx - tw / 2), Math.round(camX) + 8, Math.round(camX) + KP.W - tw - 8);
-        var ppy = Math.round(game.player.y - 16);
-        ctx.fillStyle = 'rgba(23, 17, 16, 0.92)';
-        KP.ink.wobbleRectPath(ctx, boxX, ppy - 13, tw, 15, 91, 0.6);
-        ctx.fill();
-        ctx.strokeStyle = BRASS; ctx.lineWidth = 1.2; ctx.stroke();
+        var ppy = Math.round(game.player.y - 24);
+        pxRect(ctx, boxX, ppy - 12, tw, 15, 'rgba(20, 16, 29, 0.94)', BRASS);
         ctx.fillStyle = PAPER; ctx.textAlign = 'center';
-        ctx.fillText(game.promptText, boxX + tw / 2, ppy - 3);
+        ctx.fillText(game.promptText, boxX + tw / 2, ppy - 2);
       }
 
       ctx.restore();

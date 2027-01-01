@@ -75,74 +75,74 @@ window.KP = window.KP || {};
     );
   };
 
-  // Decade-reactive palettes per area. Pralaya (>=100y) shifts toward bruised ash/crimson.
+  // Unified dark side-view pixel-art palettes (matches Martial Hero 2 & GothicVania stone tones!)
   KP.AREA_PALETTES = {
     bazaar: {
       early: {
-        skyTop: '#24172b', skyBot: '#6a332e', haze: '#a6573b',
-        far: '#342029', mid: '#4e2929', tileTop: '#9c623d', tile: '#543326',
-        tileDark: '#2c1914', accent: '#f2a93b', lamp: '#ffd46b', blood: '#b81d2c'
+        skyTop: '#14101d', skyBot: '#322038', haze: '#542c3b',
+        far: '#1c1526', mid: '#261c33', tileTop: '#6c5a7a', tile: '#362d47',
+        tileDark: '#1b1526', accent: '#c9953b', lamp: '#f2c86b', blood: '#c8282b'
       },
       mid: {
-        skyTop: '#1d1c22', skyBot: '#564331', haze: '#7e6c4e',
-        far: '#2a2623', mid: '#3f352a', tileTop: '#7a6345', tile: '#423528',
-        tileDark: '#201a14', accent: '#d9b25f', lamp: '#f0cc75', blood: '#9f1a24'
+        skyTop: '#13111c', skyBot: '#2f262e', haze: '#523b3b',
+        far: '#1c1821', mid: '#2a222b', tileTop: '#68594f', tile: '#362d2b',
+        tileDark: '#181417', accent: '#c99f52', lamp: '#e6c273', blood: '#b8222a'
       },
       late: {
-        skyTop: '#151218', skyBot: '#462626', haze: '#683a34',
-        far: '#23191d', mid: '#312221', tileTop: '#5e453b', tile: '#2f2320',
-        tileDark: '#16100f', accent: '#c95b45', lamp: '#e88b5a', blood: '#cf1c2f'
+        skyTop: '#100c14', skyBot: '#361920', haze: '#59272b',
+        far: '#1a1117', mid: '#26171c', tileTop: '#593b3b', tile: '#2b1d20',
+        tileDark: '#140c10', accent: '#c84b3e', lamp: '#e0845c', blood: '#d42030'
       }
     },
     sarkari: {
       early: {
-        skyTop: '#182422', skyBot: '#394f42', haze: '#5d735e',
-        far: '#202d28', mid: '#2c3d35', tileTop: '#7d8062', tile: '#424638',
-        tileDark: '#1d221c', accent: '#d9c47c', lamp: '#e7f09a', blood: '#a81c2c'
+        skyTop: '#12121d', skyBot: '#1f2630', haze: '#2d3740',
+        far: '#161a24', mid: '#202633', tileTop: '#596370', tile: '#2c3340',
+        tileDark: '#151922', accent: '#c9b46e', lamp: '#e6de96', blood: '#b82633'
       },
       mid: {
-        skyTop: '#1e1c16', skyBot: '#4d4129', haze: '#756442',
-        far: '#2a251c', mid: '#3d3424', tileTop: '#7d6e4c', tile: '#423928',
-        tileDark: '#1e1a12', accent: '#d4a348', lamp: '#f2c86b', blood: '#b01c28'
+        skyTop: '#14121a', skyBot: '#2b2626', haze: '#453b32',
+        far: '#1a171c', mid: '#292424', tileTop: '#665b4d', tile: '#332d27',
+        tileDark: '#171414', accent: '#c99a44', lamp: '#e6be6c', blood: '#be222c'
       },
       late: {
-        skyTop: '#1c1114', skyBot: '#472522', haze: '#6f3d32',
-        far: '#281918', mid: '#3a2420', tileTop: '#6e4c3b', tile: '#36231d',
-        tileDark: '#170f0c', accent: '#d45a3b', lamp: '#eb8f57', blood: '#d41b2c'
+        skyTop: '#140c12', skyBot: '#331c1e', haze: '#522929',
+        far: '#1e1214', mid: '#2c1b1c', tileTop: '#5c413a', tile: '#2e1f1e',
+        tileDark: '#140d0d', accent: '#c84f3a', lamp: '#e08256', blood: '#d42030'
       }
     },
     stepwell: {
       early: {
-        skyTop: '#0d1b29', skyBot: '#1d4452', haze: '#35747b',
-        far: '#142a35', mid: '#1f3e46', tileTop: '#56807c', tile: '#2b4748',
-        tileDark: '#122225', accent: '#7cd4c8', lamp: '#ffd984', blood: '#b82538'
+        skyTop: '#0d131f', skyBot: '#162c38', haze: '#234a54',
+        far: '#121e29', mid: '#1a2e38', tileTop: '#4c6e73', tile: '#233840',
+        tileDark: '#0f1b21', accent: '#75b8b4', lamp: '#f0c878', blood: '#b82633'
       },
       mid: {
-        skyTop: '#111d21', skyBot: '#294842', haze: '#4d7362',
-        far: '#192b28', mid: '#263d35', tileTop: '#617a62', tile: '#324438',
-        tileDark: '#14201b', accent: '#9cc476', lamp: '#f2cc70', blood: '#a6202e'
+        skyTop: '#0e141c', skyBot: '#1d3333', haze: '#2e4f49',
+        far: '#131f21', mid: '#1d2e2d', tileTop: '#51695e', tile: '#263631',
+        tileDark: '#101a18', accent: '#8cb37a', lamp: '#e6be6c', blood: '#b02430'
       },
       late: {
-        skyTop: '#18141a', skyBot: '#3e2d31', haze: '#634848',
-        far: '#241c20', mid: '#332829', tileTop: '#695750', tile: '#362d2a',
-        tileDark: '#171211', accent: '#c97c5b', lamp: '#e8a86b', blood: '#d42230'
+        skyTop: '#120f17', skyBot: '#2e2228', haze: '#473338',
+        far: '#1c151a', mid: '#291f24', tileTop: '#594847', tile: '#2d2424',
+        tileDark: '#140f10', accent: '#c87054', lamp: '#e09e66', blood: '#d42030'
       }
     },
     roof: {
       early: {
-        skyTop: '#161129', skyBot: '#5c2d42', haze: '#a6504b',
-        far: '#28192f', mid: '#3d2236', tileTop: '#8f5d52', tile: '#4a2f2e',
-        tileDark: '#211316', accent: '#f7c15c', lamp: '#ffe28f', blood: '#cc1f34'
+        skyTop: '#120e1e', skyBot: '#381e36', haze: '#612d3d',
+        far: '#1d1429', mid: '#2b1c36', tileTop: '#705166', tile: '#362638',
+        tileDark: '#170f1a', accent: '#e0ae52', lamp: '#f5cf80', blood: '#cc2436'
       },
       mid: {
-        skyTop: '#140f1c', skyBot: '#4c2128', haze: '#8a3936',
-        far: '#23151e', mid: '#361c22', tileTop: '#7c483d', tile: '#3e2321',
-        tileDark: '#1a0e0e', accent: '#e88b45', lamp: '#ffbf69', blood: '#d91e2e'
+        skyTop: '#100c18', skyBot: '#361924', haze: '#5c262c',
+        far: '#1a111a', mid: '#281820', tileTop: '#664042', tile: '#301d22',
+        tileDark: '#140b0e', accent: '#d97c45', lamp: '#f0b266', blood: '#d92232'
       },
       late: {
-        skyTop: '#0d060a', skyBot: '#4d0f18', haze: '#9c2228',
-        far: '#1c090e', mid: '#2e0f14', tileTop: '#6b2a2b', tile: '#361517',
-        tileDark: '#140708', accent: '#ff5245', lamp: '#ff966b', blood: '#ff2436'
+        skyTop: '#0b060c', skyBot: '#3b0e18', haze: '#6b1c24',
+        far: '#16080e', mid: '#240d14', tileTop: '#5e2428', tile: '#2e1217',
+        tileDark: '#120608', accent: '#e8483c', lamp: '#f28c64', blood: '#f02436'
       }
     }
   };

@@ -136,6 +136,8 @@ window.KP = window.KP || {};
       var sarkariOpen = age >= 30 || p.sarkariStamped;
       return {
         area: 'sarkari',
+        indoor: true,
+        interiorKind: 'office',
         name: age >= 60 ? 'Ministry of Dust' : 'Sarkari Underworld — Lobby',
         width: 960,
         solids: solidsS,
@@ -168,6 +170,8 @@ window.KP = window.KP || {};
     if (roomKey === 'sarkari:yaksha') {
       return {
         area: 'sarkari',
+        indoor: true,
+        interiorKind: 'court',
         name: 'Audit Gate — Yaksha',
         width: 640,
         bossRoom: 'yaksha',
@@ -199,6 +203,8 @@ window.KP = window.KP || {};
       ];
       return {
         area: 'stepwell',
+        indoor: true,
+        interiorKind: 'stepwell',
         name: age >= 50 ? 'Dried Baoli Depths' : 'Stepwell Depths — Baoli',
         width: 960,
         solids: solidsB,
@@ -237,6 +243,8 @@ window.KP = window.KP || {};
     if (roomKey === 'stepwell:chappali') {
       return {
         area: 'stepwell',
+        indoor: true,
+        interiorKind: 'echo_court',
         name: 'Echo Court — Chappali',
         width: 640,
         bossRoom: 'chappali',

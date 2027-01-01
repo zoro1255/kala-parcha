@@ -29,6 +29,7 @@ window.KP = window.KP || {};
     particles: [],
     popups: [],
     stamps: [],
+    fxAnims: [],
     promptText: '',
     bannerText: '',
     bannerTimer: 0,
@@ -107,6 +108,7 @@ window.KP = window.KP || {};
       this.particles = [];
       this.popups = [];
       this.stamps = [];
+      this.fxAnims = [];
       this.dialogue = null;
       this.montage = null;
       this.rangoli = null;
@@ -410,6 +412,7 @@ window.KP = window.KP || {};
       this.particles = [];
       this.popups = [];
       this.stamps = [];
+      this.fxAnims = [];
       this.boss = null;
 
       if (this.room.bossRoom && !this.save.bossesDefeated[this.room.bossRoom]) {
@@ -431,6 +434,11 @@ window.KP = window.KP || {};
     showBanner: function (text) {
       this.bannerText = text;
       this.bannerTimer = 2.1;
+    },
+
+    spawnFx: function (key, x, y, dur, scale) {
+      if (this.fxAnims.length >= 12) this.fxAnims.shift();
+      this.fxAnims.push({ key: key, x: x, y: y, animTime: 0, dur: dur || 0.5, scale: scale || 1.0 });
     },
 
     addKarma: function (amount) {
@@ -1088,6 +1096,12 @@ window.KP = window.KP || {};
         if (this.stamps[st].life <= 0) this.stamps.splice(st, 1);
       }
 
+      // Pixel-art VFX strips (fx_death flame bursts, etc.)
+      for (var fx = this.fxAnims.length - 1; fx >= 0; fx--) {
+        this.fxAnims[fx].animTime += dt;
+        if (this.fxAnims[fx].animTime >= this.fxAnims[fx].dur) this.fxAnims.splice(fx, 1);
+      }
+
       // Camera smooth follow
       this.prevCamX = this.camX;
       var targetCam = KP.clamp(this.player.x + this.player.w / 2 - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
@@ -1105,7 +1119,7 @@ window.KP = window.KP || {};
       var ctx = this.ctx;
       if (ctx) {
         ctx.setTransform(this.canvas.width / KP.W, 0, 0, this.canvas.height / KP.H, 0, 0);
-        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingEnabled = false;
       }
       var alpha = KP.clamp(this.acc / KP.FIXED_DT, 0, 1);
       var pal = KP.getPalette(this.room.area, this.save.age);
@@ -1191,13 +1205,20 @@ window.KP = window.KP || {};
         ctx.restore();
       }
 
-      // Ink/blood droplets & gibs
+      // Ink/blood droplets & gibs (crisp square pixel droplets)
       for (var k = 0; k < this.particles.length; k++) {
         var pt = this.particles[k];
+        var ps = Math.max(2, Math.round(pt.size));
         ctx.fillStyle = pt.color;
-        ctx.beginPath();
-        ctx.arc(Math.round(pt.x), Math.round(pt.y), Math.max(1.2, pt.size * 0.6), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(Math.round(pt.x - ps / 2), Math.round(pt.y - ps / 2), ps, ps);
+      }
+
+      // Animated pixel VFX bursts (GothicVania CC0 fx_death)
+      if (KP.anim) {
+        for (var fxi = 0; fxi < this.fxAnims.length; fxi++) {
+          var fxa = this.fxAnims[fxi];
+          KP.anim.drawEntity(ctx, fxa.key, fxa, fxa.x, fxa.y, 1, fxa.scale);
+        }
       }
 
       // Giant crimson rubber-stamp detonation decals (backed by real itch.io scanned ink wash!)
