@@ -181,6 +181,29 @@ window.KP = window.KP || {};
         ctx.beginPath(); ctx.moveTo(0, 44); ctx.quadraticCurveTo(320, 74, 640, 42); ctx.stroke();
         pxRect(ctx, 314, 24, 12, 14, '#3d1518', '#0e0a14');
         ctx.fillStyle = '#ff4d5a'; ctx.fillRect(317, 38, 6, 4);
+      } else if (kind === 'cinema') {
+        // Sangeet Talkies flooded art-deco cinema: faded velvet curtains, marquee bulbs, diagonal 35mm projector beam!
+        pxRect(ctx, 0, 24, KP.W, 276, '#17101c');
+        // Back wall faded velvet drapery strips
+        for (var cv = 0; cv < KP.W; cv += 64) {
+          pxRect(ctx, cv, 24, 28, 276, '#2b131d');
+          pxRect(ctx, cv + 28, 24, 36, 276, '#1e0e17');
+        }
+        // Art-deco marquee bulb row along proscenium
+        for (var mb = 16; mb < KP.W; mb += 28) {
+          var on = Math.floor(t * 4 + mb * 0.1) % 2 === 0;
+          ctx.fillStyle = on ? '#f5cf78' : '#5e4626';
+          ctx.fillRect(mb, 32, 4, 4);
+        }
+        // Sweeping flickering 35mm projector beam across the flooded hall!
+        var pAlpha = 0.08 + Math.sin(t * 17) * 0.015;
+        ctx.fillStyle = age >= 100 ? 'rgba(200, 40, 43, ' + pAlpha + ')' : 'rgba(245, 224, 168, ' + pAlpha + ')';
+        ctx.beginPath(); ctx.moveTo(18, 52); ctx.lineTo(640, 88); ctx.lineTo(640, 290); ctx.lineTo(18, 66); ctx.closePath(); ctx.fill();
+        // Torn theater seat silhouettes along lower wall
+        for (var st = 24; st < KP.W; st += 42) {
+          pxRect(ctx, st, 256, 22, 44, '#361421', '#0e0a14');
+          ctx.fillStyle = '#5c1f33'; ctx.fillRect(st + 2, 258, 18, 6);
+        }
       } else if (kind === 'records') {
         // Towering olive-iron almirahs packed with crimson-ribbon lal bastas + flickering tubelights!
         pxRect(ctx, 0, 24, KP.W, 276, '#1a1714');
@@ -560,6 +583,33 @@ window.KP = window.KP || {};
         pxRect(ctx, (pulled ? lx + 6 : lx - 14), ly - 28, 8, 8, pulled ? '#54c788' : VERM, INK);
         ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
         ctx.fillText(pulled ? 'BACKDATED' : ('TIME LEVER ' + promptTag), lx, ly - 33);
+      }
+
+      // Flooded Cinema shortcut lever
+      if (room.puzzle && room.puzzle.kind === 'cinema_lever') {
+        var clx = room.puzzle.x, cly = room.puzzle.y;
+        var cPulled = !!save.puzzles.cinemaShortcut;
+        pxRect(ctx, clx - 10, cly - 8, 20, 8, '#302833', INK);
+        ctx.strokeStyle = '#d9c9b4'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(clx, cly - 8); ctx.lineTo(cPulled ? clx + 10 : clx - 10, cly - 24); ctx.stroke();
+        pxRect(ctx, (cPulled ? clx + 6 : clx - 14), cly - 28, 8, 8, cPulled ? '#54c788' : VERM, INK);
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+        ctx.fillText(cPulled ? 'FOYER OPEN' : ('SHORTCUT ' + promptTag), clx, cly - 33);
+      }
+
+      // Projection Booth 35mm reel switches (PART 1 -> INTERVAL -> CLIMAX)
+      if (room.cinemaReels) {
+        for (var cr = 0; cr < room.cinemaReels.length; cr++) {
+          var rl = room.cinemaReels[cr];
+          var pulledRl = (save.puzzles.cinemaReelOrder || []).indexOf(rl.id) >= 0 || save.puzzles.cinemaReelSolved;
+          pxRect(ctx, rl.x - 14, rl.y - 34, 28, 28, pulledRl ? '#1f4235' : '#2e2436', INK);
+          ctx.fillStyle = pulledRl ? '#85dbad' : KP.PAL.BRASS_LT;
+          ctx.fillRect(rl.x - 8, rl.y - 28, 16, 16);
+          ctx.fillStyle = INK;
+          ctx.fillRect(rl.x - 4, rl.y - 24, 8, 8);
+          ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText(pulledRl ? (rl.label + ' OK') : (rl.label + ' ' + promptTag), rl.x, rl.y - 40);
+        }
       }
 
       // Records Room basement shortcut lever

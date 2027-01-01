@@ -46,6 +46,8 @@ window.KP = window.KP || {};
     endingGuard: 0,
     endingResetArmed: false,
     _rotatePaused: false,
+    bossRush: null,
+    rushSnapshot: null,
 
     boot: function () {
       var self = this;
@@ -294,6 +296,24 @@ window.KP = window.KP || {};
           KP.audio.playUpgrade();
           KP.persistSave(this.save);
         }
+        if (dlg.questStart === 'intervalReel' && this.save.quests && this.save.quests.intervalReel < 1) {
+          this.save.quests.intervalReel = this.save.flags.intervalReelFound ? 2 : 1;
+          this.showBanner('QUEST: MISSING INTERVAL REEL STARTED');
+          KP.persistSave(this.save);
+        }
+        if (dlg.questTurnIn === 'intervalReel' && this.save.quests && this.save.quests.intervalReel === 2) {
+          this.save.quests.intervalReel = 3;
+          var rb = this.save.age >= 100 ? 380 : (this.save.age >= 40 ? 250 : 160);
+          this.addKarma(rb);
+          if (this.save.age >= 100) {
+            this.save.flags.secretAuditFound = true;
+            this.showBanner('REEL SAVED +' + rb + 'K • AUDIT CHAMBER UNSEALED!');
+          } else {
+            this.showBanner('REEL RETURNED: +' + rb + ' KARMA!');
+          }
+          KP.audio.playUpgrade();
+          KP.persistSave(this.save);
+        }
         if (dlg.openShop) {
           this.mode = 'shop';
           this.menuIdx = 0;
@@ -475,7 +495,82 @@ window.KP = window.KP || {};
       this.camX = KP.clamp(this.player.x - KP.W / 2, 0, Math.max(0, this.room.width - KP.W));
       this.prevCamX = this.camX;
       this.showBanner(this.room.name);
+      if (!(this.bossRush && this.bossRush.active)) KP.persistSave(this.save);
+    },
+
+    BOSS_RUSH_ROOMS: [
+      'sarkari:yaksha', 'stepwell:chappali', 'cinema:screen',
+      'records:vault', 'train:engine', 'annex:builder',
+      'annex:invigilator', 'roof:kaga', 'annex:auditor'
+    ],
+
+    startBossRush: function () {
+      KP.audio.unlock();
+      this.rushSnapshot = JSON.parse(JSON.stringify(this.save));
+      this.bossRush = { active: true, idx: 0, timer: 0 };
+      this.save = JSON.parse(JSON.stringify(this.rushSnapshot));
+      this.save.bossesDefeated = {};
+      this.save.age = 20;
+      this.player = null;
+      this.loadRoom(this.BOSS_RUSH_ROOMS[0], 80, 268);
+      this.mode = 'play';
+      this.dialogue = null;
+      this.showBanner('BOSS RUSH 1/9 — YAKSHA!');
+    },
+
+    exitBossRush: function (cleared) {
+      var elapsed = this.bossRush ? this.bossRush.timer : 0;
+      if (this.rushSnapshot) {
+        this.save = this.rushSnapshot;
+        this.rushSnapshot = null;
+      }
+      this.bossRush = null;
+      if (cleared) {
+        this.save.flags.bossRushCleared = true;
+        this.addKarma(1000);
+        if (this.save.bossRushBest === null || elapsed < this.save.bossRushBest) {
+          this.save.bossRushBest = +elapsed.toFixed(1);
+        }
+        this.showBanner('BOSS RUSH CLEARED (' + elapsed.toFixed(1) + 's)! +1000 KARMA!');
+        KP.audio.playUpgrade();
+      }
       KP.persistSave(this.save);
+      this.loadRoom((this.save.checkpointArea || 'bazaar') + ':' + (this.save.checkpointRoom || 'tapri'), this.save.checkpointX, this.save.checkpointY);
+      this.mode = 'title';
+    },
+
+    startNewGamePlus: function () {
+      var old = this.save;
+      var fresh = KP.createDefaultSave();
+      fresh.started = true;
+      fresh.ngPlus = (old.ngPlus || 0) + 1;
+      fresh.karma = old.karma || 0;
+      fresh.totalKarmaEarned = old.totalKarmaEarned || 0;
+      fresh.doubleJump = !!old.doubleJump;
+      fresh.railDash = !!old.railDash;
+      fresh.doubleStamp = !!old.doubleStamp;
+      fresh.reelFocus = !!old.reelFocus;
+      fresh.upgrades = Object.assign(fresh.upgrades, old.upgrades || {});
+      fresh.foundTotkas = (old.foundTotkas || []).slice();
+      fresh.equippedTotkas = (old.equippedTotkas || []).slice();
+      fresh.bossRushBest = old.bossRushBest || null;
+      fresh.flags.bossRushCleared = !!(old.flags && old.flags.bossRushCleared);
+      fresh.flags.introSeen = true;
+      fresh.flags.touchTutDone = !!(old.flags && old.flags.touchTutDone);
+      fresh.assists = Object.assign(fresh.assists, old.assists || {});
+      fresh.touch = Object.assign(fresh.touch, old.touch || {});
+      fresh.muted = !!old.muted;
+      fresh.stats = Object.assign(fresh.stats, old.stats || {});
+      this.save = fresh;
+      this.player = null;
+      this.ending = null;
+      this.endingResetArmed = false;
+      this.bossRush = null;
+      KP.persistSave(this.save);
+      this.loadRoom('bazaar:tapri', 112, 268);
+      this.mode = 'play';
+      this.showBanner('NEW GAME+ ' + this.save.ngPlus + ' — ENEMIES +30% HP!');
+      KP.audio.playStationChime();
     },
 
     showBanner: function (text) {
@@ -565,6 +660,11 @@ window.KP = window.KP || {};
     },
 
     triggerPlayerDeath: function () {
+      if (this.bossRush && this.bossRush.active) {
+        this.showBanner('BOSS RUSH FAILED — SAVE PRESERVED');
+        this.exitBossRush(false);
+        return;
+      }
       var self = this;
       var dropped = this.save.karma;
       var replacedOld = !!this.save.corpse && this.save.corpse.karma > 0;
@@ -608,6 +708,21 @@ window.KP = window.KP || {};
     },
 
     onBossDefeated: function (bossId) {
+      if (this.bossRush && this.bossRush.active) {
+        this.bossRush.idx++;
+        if (this.bossRush.idx >= this.BOSS_RUSH_ROOMS.length) {
+          this.exitBossRush(true);
+          return;
+        }
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * 0.5));
+        this.player.haldi = Math.min(KP.calcMaxHaldi(this.save), this.player.haldi + 1);
+        this.save.age = this.BOSS_RUSH_ROOMS[this.bossRush.idx] === 'annex:auditor' ? 100 : 20;
+        this.loadRoom(this.BOSS_RUSH_ROOMS[this.bossRush.idx], 80, 268);
+        this.mode = 'play';
+        this.dialogue = null;
+        this.showBanner('BOSS RUSH ' + (this.bossRush.idx + 1) + '/9 — NEXT CHALLENGER!');
+        return;
+      }
       this.save.bossesDefeated[bossId] = true;
       var rewardKarma = {
         kaga: 400, pralaya_auditor: 500, notary_twins: 300,
@@ -624,7 +739,15 @@ window.KP = window.KP || {};
       } else if (bossId === 'chappali') {
         this.showBanner('CHAPPALI STAMPED! ROOF GATE UNLOCKED!');
       } else if (bossId === 'token_serpent') {
-        this._grantTotka('tatkal_token', 'REWARD: TATKAL TOKEN (+1 PARRY SEAL)!');
+        this.save.reelFocus = true;
+        this.save.puzzles.cinemaShortcut = true;
+        for (var cdS = 0; cdS < (this.room.doors || []).length; cdS++) {
+          if (this.room.doors[cdS].to === 'cinema:lobby') {
+            this.room.doors[cdS].locked = false;
+            this.room.doors[cdS].label = '← FOYER';
+          }
+        }
+        this._grantTotka('tatkal_token', 'UNLOCKED: REEL-FOCUS + SHORTCUT + TATKAL TOKEN!');
       } else if (bossId === 'notary_twins') {
         this.save.doubleStamp = true;
         this.save.puzzles.recordsShortcut = true;
@@ -768,6 +891,18 @@ window.KP = window.KP || {};
           KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
         return { kind: 'lever', text: tag + ' Pull Audit Time-Skip Lever (+30 yrs)' };
       }
+      if (rm.cinemaReels && !this.save.puzzles.cinemaReelSolved) {
+        for (var cr = 0; cr < rm.cinemaReels.length; cr++) {
+          var rl = rm.cinemaReels[cr];
+          if (KP.dist(px, py, rl.x, rl.y - 20) < 42) {
+            return { kind: 'reel', obj: rl, text: tag + ' Thread ' + rl.label };
+          }
+        }
+      }
+      if (rm.puzzle && rm.puzzle.kind === 'cinema_lever' && !this.save.puzzles.cinemaShortcut &&
+          KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
+        return { kind: 'cinema_lever', text: tag + ' Unlock Foyer Shortcut Hatch' };
+      }
       if (rm.recordCabinets && !this.save.puzzles.recordsIndexSolved) {
         for (var rc = 0; rc < rm.recordCabinets.length; rc++) {
           var cab = rm.recordCabinets[rc];
@@ -830,6 +965,7 @@ window.KP = window.KP || {};
         if (npcId === 'auntie') save.flags.metAuntie = true;
         if (npcId === 'station_master') save.flags.metStationMaster = true;
         if (npcId === 'babu_sharma') save.flags.metBabuSharma = true;
+        if (npcId === 'projectionist') save.flags.metProjectionist = true;
         this.startDialogue(dlg);
       } else if (hit.kind === 'bell') {
         this.ringBell();
@@ -853,9 +989,14 @@ window.KP = window.KP || {};
           this.showBanner('FOUND STAMPED BERTH PASS! RETURN TO RAO');
         } else if (pk.kind === 'quest' && pk.questId === 'form16a') {
           save.flags.form16aFound = true;
-          if (!save.quests) save.quests = { ticketLedger: 0, form16a: 0 };
+          if (!save.quests) save.quests = { ticketLedger: 0, form16a: 0, intervalReel: 0 };
           save.quests.form16a = 2;
           this.showBanner('FOUND FORM 16A! RETURN TO BABU SHARMA');
+        } else if (pk.kind === 'quest' && pk.questId === 'intervalReel') {
+          save.flags.intervalReelFound = true;
+          if (!save.quests) save.quests = { ticketLedger: 0, form16a: 0, intervalReel: 0 };
+          save.quests.intervalReel = 2;
+          this.showBanner('FOUND 35MM REEL! RETURN TO USTAD');
         }
         KP.audio.playUpgrade();
         this.room.pickups = this.room.pickups.filter(function (x) { return x.id !== pk.id; });
@@ -869,6 +1010,50 @@ window.KP = window.KP || {};
           self.loadRoom('sarkari:lobby', self.player.x, self.player.y);
           self.mode = 'play';
         });
+      } else if (hit.kind === 'cinema_lever') {
+        save.puzzles.cinemaShortcut = true;
+        for (var cdl = 0; cdl < (this.room.doors || []).length; cdl++) {
+          if (this.room.doors[cdl].to === 'cinema:lobby') {
+            this.room.doors[cdl].locked = false;
+            this.room.doors[cdl].label = '← FOYER';
+          }
+        }
+        KP.audio.playUpgrade();
+        this.showBanner('SHORTCUT HATCH TO CINEMA FOYER OPEN!');
+        KP.persistSave(save);
+      } else if (hit.kind === 'reel') {
+        var rl = hit.obj;
+        if (!save.puzzles.cinemaReelOrder) save.puzzles.cinemaReelOrder = [];
+        var rlOrder = save.puzzles.cinemaReelOrder;
+        var rlExp = [1, 2, 3]; // PART 1 -> INTERVAL -> CLIMAX!
+        KP.audio.playBell([392, 523, 659][rl.id - 1]);
+        if (rl.id === rlExp[rlOrder.length]) {
+          rlOrder.push(rl.id);
+          KP.combat.addPop(this, rl.x, rl.y - 46, 'LOADED! ' + rlOrder.length + '/3', '#75fff2', 1.0);
+          if (rlOrder.length === 3) {
+            save.puzzles.cinemaReelSolved = true;
+            this.addKarma(130);
+            KP.audio.playUpgrade();
+            this.showBanner('REELS SYNCED! SCREEN OPEN & INTERVAL SAMOSA!');
+            for (var sdC = 0; sdC < this.room.doors.length; sdC++) {
+              if (this.room.doors[sdC].to === 'cinema:screen') {
+                this.room.doors[sdC].locked = false;
+                this.room.doors[sdC].label = 'MAIN SCREEN →';
+              }
+            }
+            if (save.foundTotkas.indexOf('samosa_amulet') < 0) {
+              this.room.pickups = this.room.pickups || [];
+              if (!this.room.pickups.some(function (x) { return x.id === 'totka_samosa'; })) {
+                this.room.pickups.push({ id: 'totka_samosa', kind: 'totka', totkaId: 'samosa_amulet', x: 470, y: 178, label: 'INTERVAL SAMOSA' });
+              }
+            }
+          }
+        } else {
+          save.puzzles.cinemaReelOrder = [];
+          KP.audio.playPuzzleTick(false);
+          KP.combat.addPop(this, rl.x, rl.y - 46, 'JAMMED! (PART 1→INT→CLIMAX)', '#ff6b6b', 0.85);
+        }
+        KP.persistSave(save);
       } else if (hit.kind === 'records_lever') {
         save.puzzles.recordsShortcut = true;
         for (var rdL = 0; rdL < (this.room.doors || []).length; rdL++) {
@@ -1272,6 +1457,7 @@ window.KP = window.KP || {};
       }
 
       // Active gameplay mode
+      if (this.bossRush && this.bossRush.active) this.bossRush.timer += dt;
       if (KP.input.pressed('map')) {
         this.openMap();
         return;

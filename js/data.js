@@ -15,7 +15,8 @@ window.KP = window.KP || {};
     { id: 'shadowSense', name: 'Torn-Edge Sense', max: 1, costs: [150], desc: '+25ms perfect parry + bonus echo karma.' },
     { id: 'railGrip', name: 'Brass Coupler Strap', max: 2, costs: [135, 240], desc: '+15% dash speed & air-dash distance.' },
     { id: 'chainSense', name: 'Pocket Timetable', max: 1, costs: [145], desc: '+120ms red-flash unparryable warning.' },
-    { id: 'redTapeResist', name: 'RTI Application', max: 1, costs: [165], desc: '-20% ink whiff cooldown + +15% karma.' }
+    { id: 'redTapeResist', name: 'RTI Application', max: 1, costs: [165], desc: '-20% ink whiff cooldown + +15% karma.' },
+    { id: 'intervalHeal', name: 'Masala Samosa Pack', max: 1, costs: [175], desc: 'Haldi flasks heal +15% extra max HP.' }
   ];
 
   KP.TOTKAS = [
@@ -29,7 +30,8 @@ window.KP = window.KP || {};
     { id: 'grace_chit', name: 'Grace-Mark Chit', desc: '5+ seal CANCELLED detonation restores +15 HP.', loc: 'Tribunal (Exam Invigilator)' },
     { id: 'pralaya_seal', name: 'Pralaya Seal', desc: 'No +1 yr ink whiff penalty; +20% stamp burst.', loc: 'Secret Audit (Pralaya 100+ YRS)' },
     { id: 'brass_whistle', name: "Guard's Whistle", desc: 'Faster jab recovery (-18% attack duration).', loc: 'Night Train (AC Coach pull-chains)' },
-    { id: 'carbon_copy', name: 'Carbon Copy', desc: '3rd-hit combo finishers deal +20% bonus dmg.', loc: 'Records Room (1950→1991→2026 index)' }
+    { id: 'carbon_copy', name: 'Carbon Copy', desc: '3rd-hit combo finishers deal +20% bonus dmg.', loc: 'Records Room (1950→1991→2026 index)' },
+    { id: 'samosa_amulet', name: 'Interval Samosa', desc: '+1 extra Haldi flask charge per Tapri.', loc: 'Flooded Cinema (35mm reels 1→2→3)' }
   ];
 
   KP.MAP_ROOMS = [
@@ -51,8 +53,13 @@ window.KP = window.KP || {};
     { key: 'records:microfilm', area: 'Records Room', label: 'Microfilm Index' },
     { key: 'records:basement', area: 'Records Room', label: 'Rusted Almirah Pit' },
     { key: 'records:vault', area: 'Records Room', label: 'Twin Vault (Notaries)', boss: 'notary_twins' },
+    { key: 'cinema:lobby', area: 'Flooded Cinema', label: 'Sangeet Talkies Foyer', tapri: { tx: 118, ty: 268 } },
+    { key: 'cinema:stalls', area: 'Flooded Cinema', label: 'Flooded Lower Stalls' },
+    { key: 'cinema:balcony', area: 'Flooded Cinema', label: 'Dress Circle Balcony' },
+    { key: 'cinema:booth', area: 'Flooded Cinema', label: 'Projection Booth' },
+    { key: 'cinema:pit', area: 'Flooded Cinema', label: 'Orchestra Sump' },
+    { key: 'cinema:screen', area: 'Flooded Cinema', label: 'Main Screen (Serpent)', boss: 'token_serpent' },
     { key: 'annex:hall', area: 'Tribunal', label: 'Tribunal Wing', tapri: { tx: 112, ty: 268 } },
-    { key: 'annex:serpent', area: 'Tribunal', label: 'Token Serpent', boss: 'token_serpent' },
     { key: 'annex:builder', area: 'Tribunal', label: 'Builder Bhai', boss: 'builder_bhai' },
     { key: 'annex:invigilator', area: 'Tribunal', label: 'Exam Invigilator', boss: 'exam_invigilator' },
     { key: 'annex:auditor', area: 'Tribunal', label: 'Pralaya Auditor (Secret)', boss: 'pralaya_auditor' },
@@ -260,6 +267,7 @@ window.KP = window.KP || {};
         tapri: { x: 110, y: 300 },
         doors: [
           { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 465, ty: 268, label: '↑ GULLY' },
+          { x: 582, y: 236, w: 44, h: 64, to: 'cinema:lobby', tx: 78, ty: 268, label: 'TALKIES →' },
           {
             x: 890, y: 236, w: 46, h: 64, to: 'stepwell:chappali', tx: 76, ty: 268,
             label: p.diyaSolved ? 'VAULT →' : '4 LAMPS LOCKED',
@@ -381,7 +389,7 @@ window.KP = window.KP || {};
         tapri: { x: 112, y: 300 },
         doors: [
           { x: 22, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 785, ty: 268, label: '← GULLY' },
-          { x: 242, y: 174, w: 44, h: 64, to: 'annex:serpent', tx: 76, ty: 268, label: bosses.token_serpent ? 'SERPENT ✓' : 'TOKEN SERPENT' },
+          { x: 242, y: 174, w: 44, h: 64, to: 'cinema:screen', tx: 76, ty: 268, label: bosses.token_serpent ? 'SERPENT ✓' : 'CINEMA SCREEN' },
           { x: 444, y: 174, w: 44, h: 64, to: 'records:vault', tx: 76, ty: 268, label: bosses.notary_twins ? 'TWINS ✓' : 'RECORDS VAULT' },
           { x: 646, y: 174, w: 44, h: 64, to: 'train:engine', tx: 76, ty: 268, label: bosses.power_lineman ? 'LINEMAN ✓' : 'TRAIN ENGINE' },
           { x: 342, y: 236, w: 44, h: 64, to: 'annex:builder', tx: 76, ty: 268, label: bosses.builder_bhai ? 'BUILDER ✓' : 'BUILDER BHAI' },
@@ -401,20 +409,204 @@ window.KP = window.KP || {};
     }
 
     if (roomKey === 'annex:serpent') {
+      return KP.getRoomDef('cinema:screen', save);
+    }
+
+    // ==================== PHASE 4 — AREA 3: FLOODED CINEMA (6 rooms) ====================
+    if (roomKey === 'cinema:lobby') {
       return {
-        area: 'sarkari', indoor: true, interiorKind: 'office',
-        name: 'Waitlist Hall — Serpent',
-        width: 640, bossRoom: 'token_serpent',
+        area: 'cinema',
+        indoor: true,
+        interiorKind: 'cinema',
+        name: age >= 100 ? 'Sangeet Talkies — Ash Reel' : 'Flooded Cinema — Foyer',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 300, y: 238, w: 140, h: 12 },
+          { x: 520, y: 204, w: 140, h: 12 }
+        ],
+        tapri: { x: 118, y: 300 },
+        npcs: [
+          { id: 'projectionist', name: age >= 80 ? 'Ustad Reel-wala (Shade)' : 'Ustad Reel-wala', x: 224, y: 300 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'stepwell:baoli', tx: 582, ty: 268, label: '← BAOLI' },
+          {
+            x: 564, y: 140, w: 46, h: 64, to: 'cinema:screen', tx: 520, ty: 268,
+            label: p.cinemaShortcut ? 'SCREEN SHORTCUT' : 'SEALED DOOR',
+            locked: !p.cinemaShortcut
+          },
+          { x: 892, y: 236, w: 46, h: 64, to: 'cinema:stalls', tx: 78, ty: 268, label: 'STALLS →' }
+        ],
+        enemies: [
+          { id: 80, type: 'ticket_scalper', x: 690, y: 258, patrol: [520, 840] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'SANGEET TALKIES • EST. 1984 • NO SMOKING' }
+        ]
+      };
+    }
+
+    if (roomKey === 'cinema:stalls') {
+      return {
+        area: 'cinema',
+        indoor: true,
+        interiorKind: 'cinema',
+        name: 'Lower Stalls (Flooded)',
+        width: 960,
+        waterY: age >= 90 ? 294 : 272,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 238, w: 120, h: 12, label: 'ROW D' },
+          { x: 350, y: 196, w: 140, h: 12, label: 'DRY AISLE' },
+          { x: 560, y: 238, w: 130, h: 12, label: 'ROW B' },
+          { x: 740, y: 196, w: 110, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'cinema:lobby', tx: 852, ty: 268, label: '← FOYER' },
+          { x: 454, y: 236, w: 46, h: 64, to: 'cinema:pit', tx: 78, ty: 268, label: 'SUMP ↓' },
+          { x: 896, y: 236, w: 44, h: 64, to: 'cinema:balcony', tx: 78, ty: 268, label: 'BALCONY →' }
+        ],
+        enemies: [
+          { id: 81, type: 'ticket_scalper', x: 320, y: 258, patrol: [160, 520] },
+          { id: 82, type: 'crow_scout', x: 540, y: 148, patrol: [340, 740] },
+          { id: 83, type: 'ticket_scalper', x: 740, y: 258, patrol: [560, 860] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'STALLS RS. 20 • HOUSEFULL • BLACK BANNED' }
+        ]
+      };
+    }
+
+    if (roomKey === 'cinema:balcony') {
+      return {
+        area: 'cinema',
+        indoor: true,
+        interiorKind: 'cinema',
+        name: 'Dress Circle Balcony',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 236, w: 130, h: 12 },
+          { x: 380, y: 196, w: 180, h: 12, label: 'BOX SEATS' },
+          { x: 630, y: 236, w: 130, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'cinema:stalls', tx: 856, ty: 268, label: '← STALLS' },
+          { x: 894, y: 236, w: 46, h: 64, to: 'cinema:booth', tx: 78, ty: 268, label: 'BOOTH →' }
+        ],
+        enemies: [
+          { id: 84, type: 'ticket_scalper', x: 450, y: 258, patrol: [260, 640] },
+          { id: 85, type: 'auntie', x: 740, y: 260, patrol: [580, 850] }
+        ],
+        pickups: !save.flags.intervalReelFound ? [
+          { id: 'quest_interval_reel', kind: 'quest', questId: 'intervalReel', x: 470, y: 172, label: '35MM INTERVAL REEL' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'INTERVAL: SAMOSA RS. 15 • CHAI RS. 10' }
+        ]
+      };
+    }
+
+    if (roomKey === 'cinema:booth') {
+      return {
+        area: 'cinema',
+        indoor: true,
+        interiorKind: 'cinema',
+        name: 'Projection Booth — 35mm',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 236, w: 120, h: 12 },
+          { x: 400, y: 204, w: 140, h: 12 },
+          { x: 630, y: 236, w: 120, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'cinema:balcony', tx: 852, ty: 268, label: '← BALCONY' },
+          {
+            x: 892, y: 236, w: 46, h: 64, to: 'cinema:screen', tx: 76, ty: 268,
+            label: p.cinemaReelSolved ? 'MAIN SCREEN →' : 'REELS LOCKED',
+            locked: !p.cinemaReelSolved
+          }
+        ],
+        cinemaReels: [
+          { id: 1, x: 240, y: 236, label: 'PART 1' },
+          { id: 2, x: 470, y: 204, label: 'INTERVAL' },
+          { id: 3, x: 690, y: 236, label: 'CLIMAX' }
+        ],
+        enemies: [
+          { id: 86, type: 'ticket_scalper', x: 380, y: 258, patrol: [220, 620] },
+          { id: 87, type: 'vetal', x: 760, y: 266, patrol: [620, 860] }
+        ],
+        pickups: p.cinemaReelSolved && save.foundTotkas.indexOf('samosa_amulet') < 0 ? [
+          { id: 'totka_samosa', kind: 'totka', totkaId: 'samosa_amulet', x: 470, y: 178, label: 'INTERVAL SAMOSA' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: p.cinemaReelSolved ? 'PROJECTOR ROLLING!' : 'SYNC REELS: PART 1 → INTERVAL → CLIMAX' }
+        ]
+      };
+    }
+
+    if (roomKey === 'cinema:pit') {
+      return {
+        area: 'cinema',
+        indoor: true,
+        interiorKind: 'cinema',
+        name: 'Orchestra Sump',
+        width: 720,
+        waterY: age >= 90 ? 295 : 276,
+        solids: [
+          { x: 0, y: 300, w: 720, h: 60 },
+          { x: 180, y: 236, w: 120, h: 12 },
+          { x: 380, y: 200, w: 150, h: 12, label: 'FDFS STASH' }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'cinema:stalls', tx: 454, ty: 268, label: '↑ STALLS' },
+          {
+            x: 648, y: 236, w: 46, h: 64, to: 'cinema:lobby', tx: 564, ty: 172,
+            label: p.cinemaShortcut ? '← FOYER' : 'SHORTCUT [USE LEVER]',
+            locked: !p.cinemaShortcut
+          }
+        ],
+        puzzle: { kind: 'cinema_lever', x: 560, y: 300 },
+        enemies: [
+          { id: 88, type: 'vetal', x: 310, y: 266, patrol: [180, 520] }
+        ],
+        pickups: !save.flags.cinemaStashFound ? [
+          { id: 'stash_fdfs', kind: 'karma', amount: 140, flag: 'cinemaStashFound', x: 455, y: 176, label: '1996 FDFS TICKET (+140K)' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 360, y: 94, text: 'FIRST DAY FIRST SHOW • 1996' }
+        ]
+      };
+    }
+
+    if (roomKey === 'cinema:screen') {
+      return {
+        area: 'cinema',
+        indoor: true,
+        interiorKind: 'cinema',
+        name: 'Main Screen — Queue Serpent',
+        width: 640,
+        bossRoom: 'token_serpent',
         solids: [
           { x: 0, y: 300, w: 640, h: 60 },
           { x: 100, y: 236, w: 112, h: 12 },
           { x: 428, y: 236, w: 112, h: 12 }
         ],
         doors: [
-          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 262, ty: 206, label: '← TRIBUNAL', bossLock: 'token_serpent' }
+          { x: 22, y: 236, w: 42, h: 64, to: 'cinema:booth', tx: 852, ty: 268, label: '← BOOTH', bossLock: 'token_serpent' },
+          {
+            x: 566, y: 236, w: 46, h: 64, to: 'cinema:lobby', tx: 564, ty: 172,
+            label: p.cinemaShortcut ? '← FOYER' : 'HATCH [LOCKED]',
+            locked: !p.cinemaShortcut,
+            bossLock: 'token_serpent'
+          }
         ],
         enemies: [],
-        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.token_serpent ? 'QUEUE CLEARED' : 'NOW SERVING TOKEN' }]
+        props: [
+          { kind: 'banner', x: 320, y: 96, text: bosses.token_serpent ? 'SHOW OVER • REEL-FOCUS!' : 'NOW SERVING TOKEN • MOBILE OFF' }
+        ]
       };
     }
 
@@ -944,6 +1136,38 @@ window.KP = window.KP || {};
       return {
         lines: [
           { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Records Room files go 1950 → 1991 → 2026. Don\'t tell everyone I sent a WhatsApp forward!' }
+        ]
+      };
+    }
+
+    if (npcId === 'projectionist') {
+      var qr = save.quests ? save.quests.intervalReel : 0;
+      if (qr === 2) {
+        return {
+          questTurnIn: 'intervalReel',
+          lines: [
+            { who: 'projectionist', name: age >= 80 ? 'USTAD REEL-WALA (SHADE)' : 'USTAD REEL-WALA', tone: 350,
+              text: age >= 100
+                ? 'One hundred years of Interval! The samosas fossilized, yet you brought the 35mm reel! Take 380 karma — and I\'ll unseal the Pralaya Auditor!'
+                : (age >= 40
+                  ? 'Half a century since the morning show stopped! Take 250 karma for saving the reel!'
+                  : 'First-day print intact! Take 160 karma — thread the booth reels PART 1 → INTERVAL → CLIMAX to reach the Main Screen!') }
+          ]
+        };
+      }
+      if (qr >= 3) {
+        return {
+          lines: [
+            { who: 'projectionist', name: age >= 80 ? 'USTAD REEL-WALA (SHADE)' : 'USTAD REEL-WALA', tone: 350,
+              text: age >= 100 ? 'Pralaya Auditor waiting in Tribunal right wing. Break his debt with perfect parries!' : 'Beat the Token Queue Serpent on the Main Screen to unlock Reel-Focus (+parry window & heal on perfect parry!).' }
+          ]
+        };
+      }
+      return {
+        questStart: 'intervalReel',
+        lines: [
+          { who: 'projectionist', name: age >= 80 ? 'USTAD REEL-WALA (SHADE)' : 'USTAD REEL-WALA', tone: 350,
+            text: age >= 40 ? 'Black-ticket scalpers flooded the stalls decades ago! Retrieve the 35mm Interval Reel from the Balcony for a bigger late-show bounty.' : 'Monsoon broke the matinee! Bring back the 35mm Interval Reel from Dress Circle Balcony (Booth order: PART 1 → INTERVAL → CLIMAX).' }
         ]
       };
     }

@@ -207,12 +207,24 @@ window.KP = window.KP || {};
 
       if (g.mode === 'title') {
         ov.className = 'ui-overlay title-layer';
-        var startBtn = this._btn(
-          g.save.started ? 'CONTINUE FILE' : 'PLAY',
+        var tRow = document.createElement('div');
+        tRow.className = 'kp-row';
+        tRow.style.justifyContent = 'center';
+        tRow.style.pointerEvents = 'none';
+        tRow.appendChild(this._btn(
+          g.save.started ? ('CONTINUE' + (g.save.ngPlus > 0 ? ' (NG+' + g.save.ngPlus + ')' : '')) : 'PLAY',
           'kp-btn-primary',
           function () { g.startGameFromTitle(); }
-        );
-        ov.appendChild(startBtn);
+        ));
+        tRow.appendChild(this._btn(
+          g.save.flags && g.save.flags.bossRushCleared ? 'BOSS RUSH ✓' : 'BOSS RUSH',
+          'kp-btn',
+          function () { g.startBossRush(); }
+        ));
+        tRow.lastChild.style.width = 'auto';
+        tRow.lastChild.style.minWidth = '150px';
+        tRow.lastChild.style.justifyContent = 'center';
+        ov.appendChild(tRow);
         return;
       }
 
@@ -309,12 +321,15 @@ window.KP = window.KP || {};
           : ((g.save.quests && g.save.quests.ticketLedger === 2) ? 'Night Mail: Return Berth Pass to Rao!'
           : ((g.save.quests && g.save.quests.form16a === 1) ? 'RTI: Find Form 16A in Photocopy Room'
           : ((g.save.quests && g.save.quests.form16a === 2) ? 'RTI: Return Form 16A to Babu Sharma!'
-          : 'Quests: Rao (Platform 00) • Babu Sharma (RTI Counter #07)')));
+          : ((g.save.quests && g.save.quests.intervalReel === 1) ? 'Talkies: Find 35mm Reel in Balcony'
+          : ((g.save.quests && g.save.quests.intervalReel === 2) ? 'Talkies: Return 35mm Reel to Ustad!'
+          : 'Quests: Rao • Babu Sharma • Ustad Reel-wala')))));
         mc.innerHTML = '<h2>PATAL RAILWAY MAP &amp; FAST TRAVEL</h2>' +
-          '<div class="kp-sub">Age ' + g.save.age + 'Y • ' +
-          (g.save.doubleJump ? 'Double Jump ✓' : 'Double Jump —') + ' | ' +
-          (g.save.railDash ? 'Rail-Dash ✓' : 'Rail-Dash —') + ' | ' +
-          (g.save.doubleStamp ? 'Double-Stamp ✓' : 'Double-Stamp —') + '</div>' +
+          '<div class="kp-sub">Age ' + g.save.age + 'Y' + (g.save.ngPlus > 0 ? (' • NG+' + g.save.ngPlus) : '') + ' • ' +
+          (g.save.doubleJump ? 'DJ ✓' : 'DJ —') + ' | ' +
+          (g.save.railDash ? 'RD ✓' : 'RD —') + ' | ' +
+          (g.save.doubleStamp ? 'DS ✓' : 'DS —') + ' | ' +
+          (g.save.reelFocus ? 'RF ✓' : 'RF —') + '</div>' +
           '<div class="kp-note">' + qTxt + '</div>';
         (KP.MAP_ROOMS || []).forEach(function (mr) {
           var seen = !!(g.save.unlockedRooms && g.save.unlockedRooms[mr.key]);
@@ -397,6 +412,7 @@ window.KP = window.KP || {};
           }
         ));
         pc.appendChild(this._btn('Return to Title', 'center ' + (g.menuIdx === 6 ? 'selected' : ''), function () {
+          if (g.bossRush && g.bossRush.active) g.exitBossRush(false);
           g.dialogue = null;
           g.blurPaused = false;
           g.mode = 'title';
@@ -426,10 +442,14 @@ window.KP = window.KP || {};
         ec.innerHTML = '<div class="kp-sub">' + g.ending.tag + '</div><h2>' + g.ending.title + '</h2>' +
           g.ending.lines.map(function (l) { return '<div class="kp-note">' + l + '</div>'; }).join('') +
           '<div class="kp-sub">AGE ' + g.save.age + 'Y • DEATHS ' + g.save.deaths + ' • PARRIES ' + g.save.stats.parries + ' • DETONATIONS ' + g.save.stats.detonations + '</div>';
+        var ngBtn = this._btn('NEW GAME+ (NG+' + ((g.save.ngPlus || 0) + 1) + ' — Keep Upgrades)', 'kp-btn-primary', function () {
+          g.startNewGamePlus();
+        });
+        ec.appendChild(ngBtn);
         var ecBtnLabel = g.endingGuard > 0
           ? 'Please wait...'
-          : (g.endingResetArmed ? 'CONFIRM NEW FILE (WIPES SAVE)?' : 'PLAY AGAIN (NEW FILE)');
-        var ecBtn = this._btn(ecBtnLabel, 'kp-btn-primary', function () {
+          : (g.endingResetArmed ? 'CONFIRM NEW FILE (WIPES SAVE)?' : 'PLAY AGAIN (RESET SAVE)');
+        var ecBtn = this._btn(ecBtnLabel, 'center', function () {
           if (g.endingGuard > 0) return;
           if (!g.endingResetArmed) {
             g.endingResetArmed = true;

@@ -49,6 +49,8 @@ window.KP = window.KP || {};
 
     spawnEnemy: function (def, age) {
       var agedScale = age >= 100 ? 1.55 : (age >= 60 ? 1.32 : (age >= 30 ? 1.15 : 1.0));
+      var ngHp = 1 + ((KP.game && KP.game.save && KP.game.save.ngPlus) || 0) * 0.3;
+      var ngDmg = 1 + ((KP.game && KP.game.save && KP.game.save.ngPlus) || 0) * 0.2;
       var baseHp = {
         traffic_cop: 68,
         stamp_clerk: 84,
@@ -57,7 +59,8 @@ window.KP = window.KP || {};
         crow_scout: 48,
         shadow_echo: 90,
         tt_inspector: 76,
-        redtape_ghost: 80
+        redtape_ghost: 80,
+        ticket_scalper: 70
       }[def.type] || 65;
 
       var size = {
@@ -68,7 +71,8 @@ window.KP = window.KP || {};
         crow_scout: { w: 24, h: 24 },
         shadow_echo: { w: 20, h: 34 },
         tt_inspector: { w: 22, h: 42 },
-        redtape_ghost: { w: 24, h: 42 }
+        redtape_ghost: { w: 24, h: 42 },
+        ticket_scalper: { w: 20, h: 40 }
       }[def.type] || { w: 22, h: 38 };
 
       var echoMode = null;
@@ -89,9 +93,9 @@ window.KP = window.KP || {};
         patrol: def.patrol || [def.x - 90, def.x + 90],
         vx: 0, vy: 0,
         facing: -1,
-        hp: Math.round(baseHp * agedScale),
-        maxHp: Math.round(baseHp * agedScale),
-        dmg: Math.round((def.type === 'stamp_clerk' ? 20 : 14) * agedScale),
+        hp: Math.round(baseHp * agedScale * ngHp),
+        maxHp: Math.round(baseHp * agedScale * ngHp),
+        dmg: Math.round((def.type === 'stamp_clerk' ? 20 : 14) * agedScale * ngDmg),
         karma: Math.round((def.type === 'shadow_echo' ? Math.max(25, def.corpseKarma || 0) : (def.type === 'stamp_clerk' || def.type === 'redtape_ghost' ? 38 : (def.type === 'tt_inspector' ? 36 : 28)))),
         corpseKarma: def.corpseKarma || 0,
         thappa: 0,
@@ -113,6 +117,8 @@ window.KP = window.KP || {};
 
     spawnBoss: function (bossId, age, twinRole) {
       var agedScale = (age >= 100 && bossId !== 'pralaya_auditor') ? 1.2 : 1.0;
+      var ngHp = 1 + ((KP.game && KP.game.save && KP.game.save.ngPlus) || 0) * 0.3;
+      var ngDmg = 1 + ((KP.game && KP.game.save && KP.game.save.ngPlus) || 0) * 0.2;
       var cfg = {
         yaksha:           { w: 48, h: 86, hp: 950,  dmg: 22, x: 460, y: 214 },
         chappali:         { w: 46, h: 80, hp: 1050, dmg: 20, x: 470, y: 220 },
@@ -136,9 +142,9 @@ window.KP = window.KP || {};
         prevX: cfg.x, prevY: cfg.y,
         vx: 0, vy: 0,
         facing: -1,
-        hp: Math.round(cfg.hp * agedScale),
-        maxHp: Math.round(cfg.hp * agedScale),
-        dmg: cfg.dmg,
+        hp: Math.round(cfg.hp * agedScale * ngHp),
+        maxHp: Math.round(cfg.hp * agedScale * ngHp),
+        dmg: Math.round(cfg.dmg * ngDmg),
         phase: 1,
         thappa: 0,
         thappaAge: 0,
@@ -466,6 +472,10 @@ window.KP = window.KP || {};
         this.hitstop(game, perfect ? 0.085 : 0.055, perfect ? 6 : 3);
         KP.audio.playParry(perfect);
         this.addPop(game, p.x + p.w / 2, p.y - 16, perfect ? 'TING! PERFECT!' : 'THAK!', perfect ? '#75fff2' : '#ffe082', perfect ? 1.2 : 1);
+        if (perfect && game.save.reelFocus && p.hp < p.maxHp) {
+          p.hp = Math.min(p.maxHp, p.hp + 6);
+          this.addPop(game, p.x + p.w / 2, p.y - 34, '+6 FOCUS', '#9cf0bd', 0.85);
+        }
         // Sparks
         this.addBlood(game, p.x + p.w / 2 + p.facing * 12, p.y + 14, 12, '#fff5a6', false);
 
@@ -656,7 +666,7 @@ window.KP = window.KP || {};
         p.haldi--;
         p.state = 'heal';
         p.stateTimer = 0.34;
-        var healAmt = Math.round(p.maxHp * 0.45);
+        var healAmt = Math.round(p.maxHp * (0.45 + ((save.upgrades.intervalHeal || 0) > 0 ? 0.15 : 0)));
         p.hp = Math.min(p.maxHp, p.hp + healAmt);
         p.vx = 0;
         KP.audio.playHeal();
@@ -977,7 +987,7 @@ window.KP = window.KP || {};
                   e.attackCd = 0.8;
                 } else {
                   e.state = 'windup';
-                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop' || e.type === 'tt_inspector' || e.type === 'redtape_ghost');
+                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop' || e.type === 'tt_inspector' || e.type === 'redtape_ghost' || e.type === 'ticket_scalper');
                   e.unparryable = canRed && Math.random() < 0.36;
                   var extraWarn = (e.unparryable && (game.save.upgrades.chainSense || 0) > 0) ? 0.12 : 0;
                   e.stateTimer = (e.unparryable ? 0.56 : (e.type === 'vetal' ? 0.5 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : (e.type === 'tt_inspector' ? 0.42 : 0.46)))) + extraWarn;

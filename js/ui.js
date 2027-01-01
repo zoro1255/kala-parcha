@@ -108,7 +108,7 @@ window.KP = window.KP || {};
           nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL',
           tatkal_token: 'TT', duplicate_seal: 'DS', fuse_wire: 'FW',
           cement_sole: 'CS', grace_chit: 'GC', pralaya_seal: 'PS',
-          brass_whistle: 'BW', carbon_copy: 'CC'
+          brass_whistle: 'BW', carbon_copy: 'CC', samosa_amulet: 'SA'
         };
         for (var tk = 0; tk < 3; tk++) {
           var eq = save.equippedTotkas[tk];
@@ -128,7 +128,10 @@ window.KP = window.KP || {};
       ctx.fillText('AGE ' + save.age + 'Y  [' + KP.getEraLabel(save.age) + ']', 466, 23);
       ctx.fillStyle = KP.PAL.OCHRE;
       ctx.font = '8px "Trebuchet MS", sans-serif';
-      ctx.fillText(game.room.name.slice(0, 28), 466, 36);
+      var rTitle = (game.bossRush && game.bossRush.active)
+        ? ('RUSH ' + (game.bossRush.idx + 1) + '/9 • ' + game.bossRush.timer.toFixed(1) + 's')
+        : ((save.ngPlus > 0 ? ('NG+' + save.ngPlus + ' • ') : '') + game.room.name);
+      ctx.fillText(rTitle.slice(0, 28), 466, 36);
 
       // Compact keyboard/mouse/gamepad strip (hidden in touch mode / non-play states)
       if (game.mode === 'play' && inp.mode !== 'touch') {

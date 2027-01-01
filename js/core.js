@@ -77,6 +77,23 @@ window.KP = window.KP || {};
 
   // Unified dark side-view pixel-art palettes (matches Martial Hero 2 & GothicVania stone tones!)
   KP.AREA_PALETTES = {
+    cinema: {
+      early: {
+        skyTop: '#0d0c1a', skyBot: '#21152b', haze: '#3b1e33',
+        far: '#141021', mid: '#21172b', tileTop: '#7a4f5e', tile: '#33212c',
+        tileDark: '#140c12', accent: '#e0a848', lamp: '#f5cf78', blood: '#c8282b'
+      },
+      mid: {
+        skyTop: '#0d0c16', skyBot: '#241a24', haze: '#42282d',
+        far: '#16111a', mid: '#241a21', tileTop: '#6e5252', tile: '#302326',
+        tileDark: '#140e12', accent: '#d99140', lamp: '#e6b868', blood: '#c8242e'
+      },
+      late: {
+        skyTop: '#0c060c', skyBot: '#33121a', haze: '#5c1f24',
+        far: '#170a0f', mid: '#261217', tileTop: '#632e33', tile: '#2b161b',
+        tileDark: '#12080b', accent: '#e8483c', lamp: '#eb8860', blood: '#e82032'
+      }
+    },
     records: {
       early: {
         skyTop: '#111014', skyBot: '#211c1a', haze: '#382f26',
@@ -241,6 +258,9 @@ window.KP = window.KP || {};
       doubleJump: false,
       railDash: false,
       doubleStamp: false,
+      reelFocus: false,
+      ngPlus: 0,
+      bossRushBest: null,
       upgrades: {
         parryWindow: 0,   // max 2 (+35ms each)
         tikaCap: 0,       // max 2 (+2 max thappa seals)
@@ -252,7 +272,8 @@ window.KP = window.KP || {};
         shadowSense: 0,   // max 1 (wider perfect-parry window + echo bonus)
         railGrip: 0,      // max 2 (+15% dash speed/reach)
         chainSense: 0,    // max 1 (earlier telegraph warning sound/duration)
-        redTapeResist: 0  // max 1 (-20% whiff cooldown + +15% karma gain)
+        redTapeResist: 0, // max 1 (-20% whiff cooldown + +15% karma gain)
+        intervalHeal: 0   // max 1 (+15% Haldi healing potency)
       },
       foundTotkas: [],    // ['nimbu_mirchi', 'nazar_battu', 'kalava']
       equippedTotkas: [], // max 3
@@ -271,11 +292,15 @@ window.KP = window.KP || {};
         trainShortcut: false,
         recordsIndexSolved: false,
         recordsIndexOrder: [],
-        recordsShortcut: false
+        recordsShortcut: false,
+        cinemaReelSolved: false,
+        cinemaReelOrder: [],
+        cinemaShortcut: false
       },
       quests: {
         ticketLedger: 0, // 0=unstarted, 1=active, 2=hasPass, 3=turnedIn
-        form16a: 0       // 0=unstarted, 1=active, 2=hasForm, 3=turnedIn
+        form16a: 0,      // 0=unstarted, 1=active, 2=hasForm, 3=turnedIn
+        intervalReel: 0  // 0=unstarted, 1=active, 2=hasReel, 3=turnedIn
       },
       flags: {
         metChaiwala: false,
@@ -283,6 +308,7 @@ window.KP = window.KP || {};
         metAuntie: false,
         metStationMaster: false,
         metBabuSharma: false,
+        metProjectionist: false,
         introSeen: false,
         touchTutDone: false,
         yakshaBellRung: false,
@@ -294,6 +320,9 @@ window.KP = window.KP || {};
         berthPassFound: false,
         form16aFound: false,
         recordsStashFound: false,
+        intervalReelFound: false,
+        cinemaStashFound: false,
+        bossRushCleared: false,
         lastHabits: { attacks: 0, parries: 0, dashes: 0 }
       },
       // Corpse shadow-echo left after death
@@ -371,7 +400,7 @@ window.KP = window.KP || {};
   };
 
   KP.calcMaxHaldi = function (save) {
-    return 3 + (save.upgrades.healCharges || 0);
+    return 3 + (save.upgrades.healCharges || 0) + (save.equippedTotkas.indexOf('samosa_amulet') >= 0 ? 1 : 0);
   };
 
   KP.calcMaxThappa = function (save) {
@@ -379,8 +408,8 @@ window.KP = window.KP || {};
   };
 
   KP.calcParryWindow = function (save) {
-    // Base ~155 ms (upgradable + Sahayata assist slider)
-    var base = 0.155 + (save.upgrades.parryWindow || 0) * 0.035 + (save.upgrades.shadowSense || 0) * 0.025;
+    // Base ~155 ms (upgradable + Reel-Focus + Sahayata assist slider)
+    var base = 0.155 + (save.upgrades.parryWindow || 0) * 0.035 + (save.upgrades.shadowSense || 0) * 0.025 + (save.reelFocus ? 0.03 : 0);
     var mult = (save.assists && save.assists.parryWindowMult) ? save.assists.parryWindowMult : 1.0;
     return base * mult;
   };

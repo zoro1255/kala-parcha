@@ -390,6 +390,20 @@ window.KP = window.KP || {};
         px(ctx, 3, -34 + bob + fl, 4, 4, INK);
         px(ctx, -4, -33 + bob + fl, 2, 2, VERM);
         px(ctx, 5, -33 + bob + fl, 2, 2, VERM);
+      } else if (e.type === 'ticket_scalper') {
+        // Black-Ticket Bhai: slick dark maroon blazer, sunglasses, raised fan of torn 35mm tickets!
+        var scCoat = hf ? PAPER : (aged ? '#3d1c26' : '#5e1e2e');
+        px(ctx, -7, -14, 5, 13, '#1a1722', INK);
+        px(ctx, 2, -14, 5, 13, '#1a1722', INK);
+        px(ctx, -9, -30 + bob, 18, 17, scCoat, INK);
+        px(ctx, -3, -29 + bob, 6, 13, PAPER); // open collar shirt
+        px(ctx, -6, -41 + bob, 12, 11, hf ? PAPER : SKIN, INK);
+        px(ctx, -7, -45 + bob, 14, 5, INK); // slicked hair
+        px(ctx, 1, -38 + bob, 7, 3, '#12101a', BRASS); // sunglasses
+        // Fan of torn tickets
+        var tkSw = e.state === 'attack' ? 10 : (e.state === 'windup' ? -8 : 0);
+        px(ctx, 9, -28 + bob + tkSw, 9, 5, PAPER, INK);
+        ctx.fillStyle = VERM; ctx.fillRect(11, -26 + bob + tkSw, 5, 2);
       }
 
       ctx.restore();
@@ -773,6 +787,16 @@ window.KP = window.KP || {};
         px(ctx, 0, -34 + bob, 2, 2, INK);
         px(ctx, 10, -26 + bob, 9, 11, VERM, INK); // red lal-basta folder!
         ctx.fillStyle = PAPER; ctx.fillRect(12, -23 + bob, 5, 2);
+      } else if (npc.id === 'projectionist') {
+        px(ctx, -8, -14, 7, 13, '#26202b', INK);
+        px(ctx, 1, -14, 7, 13, '#26202b', INK);
+        px(ctx, -9, -28 + bob, 18, 15, '#593b2e', INK);
+        px(ctx, -6, -40 + bob, 13, 12, age >= 80 ? '#9ab0ad' : SKIN, INK);
+        px(ctx, -7, -43 + bob, 15, 5, age >= 45 ? KHADI : INK);
+        px(ctx, -5, -36 + bob, 5, 5, BRASS_LT, INK); // projector lens loupe
+        px(ctx, 2, -36 + bob, 5, 5, PAPER, INK);
+        px(ctx, 10, -32 + bob, 10, 10, '#2e2b36', BRASS); // 35mm film reel!
+        px(ctx, 13, -29 + bob, 4, 4, INK);
       }
       ctx.restore();
     },
@@ -962,6 +986,13 @@ window.KP = window.KP || {};
         px(ctx, 14, 10, 36, 10, age >= 45 ? KHADI : INK);
         px(ctx, 20, 24, 10, 8, PAPER, INK); px(ctx, 34, 24, 10, 8, PAPER, INK);
         px(ctx, 24, 26, 3, 4, INK); px(ctx, 38, 26, 3, 4, INK);
+        px(ctx, 26, 38, 12, mO ? 4 : 2, '#3b1518');
+      } else if (who === 'projectionist') {
+        px(ctx, 6, 46, 52, 18, '#593b2e', INK);
+        px(ctx, 16, 16, 32, 30, age >= 80 ? '#9ab0ad' : SKIN, INK);
+        px(ctx, 14, 10, 36, 10, age >= 45 ? KHADI : INK);
+        px(ctx, 18, 23, 12, 10, BRASS_LT, INK); px(ctx, 35, 25, 10, 7, PAPER, INK);
+        px(ctx, 38, 27, 4, 4, INK);
         px(ctx, 26, 38, 12, mO ? 4 : 2, '#3b1518');
       } else {
         px(ctx, 12, 34, 6, 20, '#362c38', INK);
