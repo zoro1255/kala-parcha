@@ -373,6 +373,23 @@ window.KP = window.KP || {};
         var punchSw = e.state === 'attack' ? 9 : (e.state === 'windup' ? -9 : 0);
         px(ctx, 10, -30 + bob + punchSw, 10, 7, '#6b656e', INK);
         px(ctx, 14, -27 + bob + punchSw, 4, 4, BRASS_LT);
+      } else if (e.type === 'redtape_ghost') {
+        // Babu-Bhoot: dusty khaki file-wraith wrapped in whipping crimson lal-basta ribbon!
+        var fl = Math.round(Math.sin(t * 7 + e.id) * 3);
+        px(ctx, -10, -38 + bob + fl, 20, 32, hf ? PAPER : '#b8a88c', INK);
+        px(ctx, -12, -10 + bob + fl, 8, 8, '#8f7d60', INK);
+        px(ctx, -2, -8 + bob + fl, 8, 8, '#8f7d60', INK);
+        px(ctx, 6, -11 + bob + fl, 8, 8, '#8f7d60', INK);
+        // Crimson ribbon wrap & trailing whip
+        ctx.fillStyle = VERM;
+        ctx.fillRect(-10, -24 + bob + fl, 20, 4);
+        ctx.fillRect(-2, -38 + bob + fl, 4, 28);
+        var whip = e.state === 'attack' ? 14 : (e.state === 'windup' ? -6 : 4);
+        px(ctx, 10, -24 + bob + fl, whip, 3, VERM, INK);
+        px(ctx, -6, -34 + bob + fl, 4, 4, INK);
+        px(ctx, 3, -34 + bob + fl, 4, 4, INK);
+        px(ctx, -4, -33 + bob + fl, 2, 2, VERM);
+        px(ctx, 5, -33 + bob + fl, 2, 2, VERM);
       }
 
       ctx.restore();
@@ -744,6 +761,18 @@ window.KP = window.KP || {};
         ctx.fillStyle = VERM; ctx.fillRect(-8, -42 + bob, 16, 2);
         px(ctx, 10, -24 + bob, 6, 10, '#2e2b24', INK);
         px(ctx, 11, -21 + bob, 4, 5, age >= 100 ? VERM : '#9cf0bd');
+      } else if (npc.id === 'babu_sharma') {
+        px(ctx, -8, -14, 7, 13, '#332d27', INK);
+        px(ctx, 1, -14, 7, 13, '#332d27', INK);
+        px(ctx, -9, -27 + bob, 18, 14, age >= 80 ? '#7d7261' : KHADI, INK);
+        px(ctx, -2, -26 + bob, 4, 12, '#6e5e3d');
+        px(ctx, -6, -39 + bob, 13, 12, SKIN, INK);
+        px(ctx, -7, -42 + bob, 15, 5, age >= 45 ? KHADI : INK);
+        px(ctx, -2, -35 + bob, 5, 4, PAPER, INK);
+        px(ctx, 3, -35 + bob, 5, 4, PAPER, INK);
+        px(ctx, 0, -34 + bob, 2, 2, INK);
+        px(ctx, 10, -26 + bob, 9, 11, VERM, INK); // red lal-basta folder!
+        ctx.fillStyle = PAPER; ctx.fillRect(12, -23 + bob, 5, 2);
       }
       ctx.restore();
     },
@@ -925,6 +954,14 @@ window.KP = window.KP || {};
         ctx.fillStyle = VERM; ctx.fillRect(10, 15, 44, 3);
         px(ctx, 22, 27, 6, 4, PAPER, INK); px(ctx, 36, 27, 6, 4, PAPER, INK);
         px(ctx, 24, 28, 2, 2, INK); px(ctx, 38, 28, 2, 2, INK);
+        px(ctx, 26, 38, 12, mO ? 4 : 2, '#3b1518');
+      } else if (who === 'babu_sharma') {
+        px(ctx, 6, 46, 52, 18, age >= 80 ? '#7d7261' : KHADI, INK);
+        px(ctx, 28, 46, 8, 18, '#6e5e3d');
+        px(ctx, 16, 16, 32, 30, SKIN, INK);
+        px(ctx, 14, 10, 36, 10, age >= 45 ? KHADI : INK);
+        px(ctx, 20, 24, 10, 8, PAPER, INK); px(ctx, 34, 24, 10, 8, PAPER, INK);
+        px(ctx, 24, 26, 3, 4, INK); px(ctx, 38, 26, 3, 4, INK);
         px(ctx, 26, 38, 12, mO ? 4 : 2, '#3b1518');
       } else {
         px(ctx, 12, 34, 6, 20, '#362c38', INK);

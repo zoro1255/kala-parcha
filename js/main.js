@@ -276,6 +276,24 @@ window.KP = window.KP || {};
           KP.audio.playUpgrade();
           KP.persistSave(this.save);
         }
+        if (dlg.questStart === 'form16a' && this.save.quests && this.save.quests.form16a < 1) {
+          this.save.quests.form16a = this.save.flags.form16aFound ? 2 : 1;
+          this.showBanner('QUEST: MISSING FORM 16A STARTED');
+          KP.persistSave(this.save);
+        }
+        if (dlg.questTurnIn === 'form16a' && this.save.quests && this.save.quests.form16a === 2) {
+          this.save.quests.form16a = 3;
+          var fb = this.save.age >= 100 ? 350 : (this.save.age >= 40 ? 230 : 150);
+          this.addKarma(fb);
+          if (this.save.age >= 100) {
+            this.save.flags.secretAuditFound = true;
+            this.showBanner('RTI CLEARED +' + fb + 'K • AUDIT CHAMBER UNSEALED!');
+          } else {
+            this.showBanner('FORM 16A FILED: +' + fb + ' KARMA!');
+          }
+          KP.audio.playUpgrade();
+          KP.persistSave(this.save);
+        }
         if (dlg.openShop) {
           this.mode = 'shop';
           this.menuIdx = 0;
@@ -608,7 +626,15 @@ window.KP = window.KP || {};
       } else if (bossId === 'token_serpent') {
         this._grantTotka('tatkal_token', 'REWARD: TATKAL TOKEN (+1 PARRY SEAL)!');
       } else if (bossId === 'notary_twins') {
-        this._grantTotka('duplicate_seal', 'REWARD: DUPLICATE SEAL (35% SPLASH)!');
+        this.save.doubleStamp = true;
+        this.save.puzzles.recordsShortcut = true;
+        for (var rd = 0; rd < (this.room.doors || []).length; rd++) {
+          if (this.room.doors[rd].to === 'records:counter') {
+            this.room.doors[rd].locked = false;
+            this.room.doors[rd].label = '← COUNTER';
+          }
+        }
+        this._grantTotka('duplicate_seal', 'UNLOCKED: DOUBLE-STAMP + HATCH + DUPLICATE SEAL!');
       } else if (bossId === 'power_lineman') {
         this.save.railDash = true;
         this.save.puzzles.trainShortcut = true;
@@ -742,6 +768,18 @@ window.KP = window.KP || {};
           KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
         return { kind: 'lever', text: tag + ' Pull Audit Time-Skip Lever (+30 yrs)' };
       }
+      if (rm.recordCabinets && !this.save.puzzles.recordsIndexSolved) {
+        for (var rc = 0; rc < rm.recordCabinets.length; rc++) {
+          var cab = rm.recordCabinets[rc];
+          if (KP.dist(px, py, cab.x, cab.y - 20) < 42) {
+            return { kind: 'cabinet', obj: cab, text: tag + ' File ' + cab.label };
+          }
+        }
+      }
+      if (rm.puzzle && rm.puzzle.kind === 'records_lever' && !this.save.puzzles.recordsShortcut &&
+          KP.dist(px, py, rm.puzzle.x, rm.puzzle.y - 12) < 44) {
+        return { kind: 'records_lever', text: tag + ' Unlock Counter Shortcut Hatch' };
+      }
       if (rm.trainChains && !this.save.puzzles.trainChainSolved) {
         for (var tc = 0; tc < rm.trainChains.length; tc++) {
           var ch = rm.trainChains[tc];
@@ -791,6 +829,7 @@ window.KP = window.KP || {};
         if (npcId === 'engineer') save.flags.metEngineer = true;
         if (npcId === 'auntie') save.flags.metAuntie = true;
         if (npcId === 'station_master') save.flags.metStationMaster = true;
+        if (npcId === 'babu_sharma') save.flags.metBabuSharma = true;
         this.startDialogue(dlg);
       } else if (hit.kind === 'bell') {
         this.ringBell();
@@ -803,14 +842,20 @@ window.KP = window.KP || {};
           }
           this.showBanner('FOUND TOTKA: ' + pk.label + '!');
         } else if (pk.kind === 'karma') {
-          save.flags.secretCoupon = true;
+          if (pk.flag) save.flags[pk.flag] = true;
+          else save.flags.secretCoupon = true;
           this.addKarma(pk.amount);
-          this.showBanner('FOUND COUPON: +' + pk.amount + ' KARMA!');
+          this.showBanner('FOUND ' + pk.label + '!');
         } else if (pk.kind === 'quest' && pk.questId === 'berthPass') {
           save.flags.berthPassFound = true;
-          if (!save.quests) save.quests = { ticketLedger: 0 };
+          if (!save.quests) save.quests = { ticketLedger: 0, form16a: 0 };
           save.quests.ticketLedger = 2;
           this.showBanner('FOUND STAMPED BERTH PASS! RETURN TO RAO');
+        } else if (pk.kind === 'quest' && pk.questId === 'form16a') {
+          save.flags.form16aFound = true;
+          if (!save.quests) save.quests = { ticketLedger: 0, form16a: 0 };
+          save.quests.form16a = 2;
+          this.showBanner('FOUND FORM 16A! RETURN TO BABU SHARMA');
         }
         KP.audio.playUpgrade();
         this.room.pickups = this.room.pickups.filter(function (x) { return x.id !== pk.id; });
@@ -824,6 +869,50 @@ window.KP = window.KP || {};
           self.loadRoom('sarkari:lobby', self.player.x, self.player.y);
           self.mode = 'play';
         });
+      } else if (hit.kind === 'records_lever') {
+        save.puzzles.recordsShortcut = true;
+        for (var rdL = 0; rdL < (this.room.doors || []).length; rdL++) {
+          if (this.room.doors[rdL].to === 'records:counter') {
+            this.room.doors[rdL].locked = false;
+            this.room.doors[rdL].label = '← COUNTER';
+          }
+        }
+        KP.audio.playUpgrade();
+        this.showBanner('SHORTCUT HATCH TO RTI COUNTER #07 OPEN!');
+        KP.persistSave(save);
+      } else if (hit.kind === 'cabinet') {
+        var cab = hit.obj;
+        if (!save.puzzles.recordsIndexOrder) save.puzzles.recordsIndexOrder = [];
+        var rOrder = save.puzzles.recordsIndexOrder;
+        var rExp = [1, 2, 3]; // 1950 -> 1991 -> 2026!
+        KP.audio.playBell([392, 523, 659][cab.id - 1]);
+        if (cab.id === rExp[rOrder.length]) {
+          rOrder.push(cab.id);
+          KP.combat.addPop(this, cab.x, cab.y - 46, 'FILED! ' + rOrder.length + '/3', '#75fff2', 1.0);
+          if (rOrder.length === 3) {
+            save.puzzles.recordsIndexSolved = true;
+            this.addKarma(120);
+            KP.audio.playUpgrade();
+            this.showBanner('INDEX 1950→1991→2026 FILED! VAULT OPEN & CARBON COPY!');
+            for (var vd = 0; vd < this.room.doors.length; vd++) {
+              if (this.room.doors[vd].to === 'records:vault') {
+                this.room.doors[vd].locked = false;
+                this.room.doors[vd].label = 'TWIN VAULT →';
+              }
+            }
+            if (save.foundTotkas.indexOf('carbon_copy') < 0) {
+              this.room.pickups = this.room.pickups || [];
+              if (!this.room.pickups.some(function (x) { return x.id === 'totka_carbon'; })) {
+                this.room.pickups.push({ id: 'totka_carbon', kind: 'totka', totkaId: 'carbon_copy', x: 470, y: 178, label: 'CARBON COPY' });
+              }
+            }
+          }
+        } else {
+          save.puzzles.recordsIndexOrder = [];
+          KP.audio.playPuzzleTick(false);
+          KP.combat.addPop(this, cab.x, cab.y - 46, 'MISFILED! (1950→1991→2026)', '#ff6b6b', 0.85);
+        }
+        KP.persistSave(save);
       } else if (hit.kind === 'chain') {
         var ch = hit.obj;
         if (!save.puzzles.trainChainOrder) save.puzzles.trainChainOrder = [];

@@ -181,6 +181,31 @@ window.KP = window.KP || {};
         ctx.beginPath(); ctx.moveTo(0, 44); ctx.quadraticCurveTo(320, 74, 640, 42); ctx.stroke();
         pxRect(ctx, 314, 24, 12, 14, '#3d1518', '#0e0a14');
         ctx.fillStyle = '#ff4d5a'; ctx.fillRect(317, 38, 6, 4);
+      } else if (kind === 'records') {
+        // Towering olive-iron almirahs packed with crimson-ribbon lal bastas + flickering tubelights!
+        pxRect(ctx, 0, 24, KP.W, 276, '#1a1714');
+        var rOff = Math.round(-(camX * 0.35));
+        for (var al = (rOff % 108) - 36; al < KP.W + 72; al += 108) {
+          pxRect(ctx, al, 54, 72, 246, '#262e29', '#0e0c0a');
+          for (var shf = 0; shf < 5; shf++) {
+            var syR = 68 + shf * 42;
+            ctx.fillStyle = '#141a16'; ctx.fillRect(al + 6, syR, 60, 32);
+            // Red cloth-bound lal-basta bundles stacked on shelves!
+            for (var lb = 0; lb < 4; lb++) {
+              pxRect(ctx, al + 9 + lb * 14, syR + 10, 11, 22, lb % 2 === 0 ? '#7d2024' : '#b5a486', '#0e0c0a');
+              ctx.fillStyle = lb % 2 === 0 ? '#efe2c6' : '#c8282b';
+              ctx.fillRect(al + 9 + lb * 14, syR + 19, 11, 2);
+            }
+          }
+        }
+        // Dusty overhead fluorescent tubelights (subtle flicker!)
+        for (var tb = 110; tb < KP.W; tb += 210) {
+          var flick = Math.sin(t * 21 + tb) > 0.92 ? 0.45 : 1.0;
+          ctx.fillStyle = 'rgba(232, 224, 178, ' + (0.9 * flick) + ')';
+          ctx.fillRect(tb - 28, 34, 56, 4);
+          ctx.fillStyle = 'rgba(232, 224, 178, ' + (0.08 * flick) + ')';
+          ctx.beginPath(); ctx.moveTo(tb - 28, 38); ctx.lineTo(tb + 28, 38); ctx.lineTo(tb + 56, 300); ctx.lineTo(tb - 56, 300); ctx.closePath(); ctx.fill();
+        }
       } else if (kind === 'train_car') {
         // Indian Railways night sleeper car interior: streaking window poles, blue-steel berths, ceiling fans!
         pxRect(ctx, 0, 24, KP.W, 276, '#1a2130');
@@ -535,6 +560,32 @@ window.KP = window.KP || {};
         pxRect(ctx, (pulled ? lx + 6 : lx - 14), ly - 28, 8, 8, pulled ? '#54c788' : VERM, INK);
         ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
         ctx.fillText(pulled ? 'BACKDATED' : ('TIME LEVER ' + promptTag), lx, ly - 33);
+      }
+
+      // Records Room basement shortcut lever
+      if (room.puzzle && room.puzzle.kind === 'records_lever') {
+        var rlx = room.puzzle.x, rly = room.puzzle.y;
+        var rPulled = !!save.puzzles.recordsShortcut;
+        pxRect(ctx, rlx - 10, rly - 8, 20, 8, '#302833', INK);
+        ctx.strokeStyle = '#d9c9b4'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(rlx, rly - 8); ctx.lineTo(rPulled ? rlx + 10 : rlx - 10, rly - 24); ctx.stroke();
+        pxRect(ctx, (rPulled ? rlx + 6 : rlx - 14), rly - 28, 8, 8, rPulled ? '#54c788' : VERM, INK);
+        ctx.fillStyle = PAPER; ctx.font = 'bold 7px "Courier New", monospace'; ctx.textAlign = 'center';
+        ctx.fillText(rPulled ? 'HATCH OPEN' : ('SHORTCUT ' + promptTag), rlx, rly - 33);
+      }
+
+      // Microfilm Index filing cabinets (1950 -> 1991 -> 2026)
+      if (room.recordCabinets) {
+        for (var rc = 0; rc < room.recordCabinets.length; rc++) {
+          var cab = room.recordCabinets[rc];
+          var pulledRc = (save.puzzles.recordsIndexOrder || []).indexOf(cab.id) >= 0 || save.puzzles.recordsIndexSolved;
+          pxRect(ctx, cab.x - 14, cab.y - 34, 28, 34, pulledRc ? '#1f4235' : '#2a332d', INK);
+          ctx.fillStyle = pulledRc ? '#85dbad' : BRASS;
+          ctx.fillRect(cab.x - 8, cab.y - 26, 16, 4);
+          ctx.fillRect(cab.x - 8, cab.y - 16, 16, 4);
+          ctx.fillStyle = PAPER; ctx.font = 'bold 7.5px "Courier New", monospace'; ctx.textAlign = 'center';
+          ctx.fillText(pulledRc ? (cab.label + ' OK') : (cab.label + ' ' + promptTag), cab.x, cab.y - 40);
+        }
       }
 
       // Night Train AC Coach emergency pull-chains (3 -> 1 -> 2!)

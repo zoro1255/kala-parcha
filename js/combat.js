@@ -56,7 +56,8 @@ window.KP = window.KP || {};
         auntie: 72,
         crow_scout: 48,
         shadow_echo: 90,
-        tt_inspector: 76
+        tt_inspector: 76,
+        redtape_ghost: 80
       }[def.type] || 65;
 
       var size = {
@@ -66,7 +67,8 @@ window.KP = window.KP || {};
         auntie: { w: 22, h: 40 },
         crow_scout: { w: 24, h: 24 },
         shadow_echo: { w: 20, h: 34 },
-        tt_inspector: { w: 22, h: 42 }
+        tt_inspector: { w: 22, h: 42 },
+        redtape_ghost: { w: 24, h: 42 }
       }[def.type] || { w: 22, h: 38 };
 
       var echoMode = null;
@@ -90,7 +92,7 @@ window.KP = window.KP || {};
         hp: Math.round(baseHp * agedScale),
         maxHp: Math.round(baseHp * agedScale),
         dmg: Math.round((def.type === 'stamp_clerk' ? 20 : 14) * agedScale),
-        karma: Math.round((def.type === 'shadow_echo' ? Math.max(25, def.corpseKarma || 0) : (def.type === 'stamp_clerk' ? 38 : (def.type === 'tt_inspector' ? 36 : 28)))),
+        karma: Math.round((def.type === 'shadow_echo' ? Math.max(25, def.corpseKarma || 0) : (def.type === 'stamp_clerk' || def.type === 'redtape_ghost' ? 38 : (def.type === 'tt_inspector' ? 36 : 28)))),
         corpseKarma: def.corpseKarma || 0,
         thappa: 0,
         thappaAge: 0,
@@ -337,9 +339,8 @@ window.KP = window.KP || {};
           this.addPop(game, p.x + p.w / 2, p.y - 12, 'NO SEAL (SHIELDED)', '#75fff2', 0.85);
           return false;
         }
-        // BACKDATED INK mechanic: whiffing CANCELLED stamps +1 yr (with 3.0s cooldown so spam can't skip 30 yrs!).
-        // Against Pralaya Auditor, empty whiffs bounce +2 yrs AND +1 Ink Debt onto Jhingur!
-        p.backdateCd = 3.0;
+        // Otherwise: set backdateCd (3.0s, -20% with RTI Application!) and add +1 yr (+2 yrs vs Pralaya Auditor!)
+        p.backdateCd = (game.save.upgrades.redTapeResist || 0) > 0 ? 2.4 : 3.0;
         if (fightingAuditor) {
           game.adjustAge(2, 'AUDIT WHIFF +2 YR!');
           this.addInkDebt(game, 1, 'BACKDATED ON YOU!');
@@ -772,6 +773,8 @@ window.KP = window.KP || {};
           h: p.comboStep === 2 ? 44 : 36
         };
         var dmg = p.comboStep === 2 ? 26 : 16;
+        if (p.comboStep === 2 && save.equippedTotkas.indexOf('carbon_copy') >= 0) dmg = Math.round(dmg * 1.2);
+        var comboSeal = (p.comboStep === 2 && save.doubleStamp) ? 2 : 1;
 
         for (var e = 0; e < game.enemies.length; e++) {
           var en = game.enemies[e];
@@ -792,7 +795,7 @@ window.KP = window.KP || {};
             en.hp -= dmg;
             en.hitFlash = 0.12;
             en.vx = p.facing * (p.comboStep === 2 ? 140 : 65);
-            this.applyThappa(game, en, 1);
+            this.applyThappa(game, en, comboSeal);
             this.addBlood(game, en.x + en.w / 2, en.y + en.h / 2, p.comboStep === 2 ? 10 : 6, '#cf1d2f', p.comboStep === 2);
             this.addPop(game, en.x + en.w / 2, en.y - 6, p.comboStep === 2 ? 'THAK!' : String(dmg), '#fff2b2', p.comboStep === 2 ? 1.05 : 0.85);
             this.hitstop(game, p.comboStep === 2 ? 0.055 : 0.032, p.comboStep === 2 ? 4 : 2);
@@ -861,7 +864,7 @@ window.KP = window.KP || {};
           var bDmg = dmg;
           if (tb.bossId === 'exam_invigilator' && tb.lookingAway) {
             bDmg = Math.round(dmg * 1.35);
-            this.applyThappa(game, tb, 1);
+            this.applyThappa(game, tb, comboSeal);
             this.addPop(game, tb.x + tb.w / 2, tb.y - 22, 'BACKSTAB!', '#75fff2', 1.05);
           } else if (tb.bossId === 'token_serpent' && !tb.queueBroken && tb.state !== 'stagger') {
             bDmg = Math.max(3, Math.round(dmg * 0.25));
@@ -871,7 +874,7 @@ window.KP = window.KP || {};
           }
           tb.hp -= bDmg;
           tb.hitFlash = 0.1;
-          this.applyThappa(game, tb, 1);
+          this.applyThappa(game, tb, comboSeal);
           this.addBlood(game, tb.x + tb.w / 2, tb.y + tb.h / 2, 8, '#cf1d2f', p.comboStep === 2);
           this.addPop(game, tb.x + tb.w / 2, tb.y - 8, String(bDmg), tb.state === 'stagger' ? '#75fff2' : '#ffe082', 0.95);
           this.hitstop(game, p.comboStep === 2 ? 0.045 : 0.025, 3);
@@ -974,7 +977,7 @@ window.KP = window.KP || {};
                   e.attackCd = 0.8;
                 } else {
                   e.state = 'windup';
-                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop' || e.type === 'tt_inspector');
+                  var canRed = (e.type === 'stamp_clerk' || e.type === 'traffic_cop' || e.type === 'tt_inspector' || e.type === 'redtape_ghost');
                   e.unparryable = canRed && Math.random() < 0.36;
                   var extraWarn = (e.unparryable && (game.save.upgrades.chainSense || 0) > 0) ? 0.12 : 0;
                   e.stateTimer = (e.unparryable ? 0.56 : (e.type === 'vetal' ? 0.5 : (e.type === 'shadow_echo' && e.echoMode === 'rush' ? 0.36 : (e.type === 'tt_inspector' ? 0.42 : 0.46)))) + extraWarn;

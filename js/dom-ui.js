@@ -305,13 +305,16 @@ window.KP = window.KP || {};
         ov.className = 'ui-overlay blocking';
         var mc = document.createElement('div');
         mc.className = 'kp-card';
-        var qTxt = (g.save.quests && g.save.quests.ticketLedger === 1) ? 'Quest: Find Stamped Berth Pass in Night Train Pantry'
-          : ((g.save.quests && g.save.quests.ticketLedger === 2) ? 'Quest: Return Berth Pass to Station Master Rao!'
-          : ((g.save.quests && g.save.quests.ticketLedger >= 3) ? 'Quest: Lost Ticket Ledger ✓' : 'Tip: Visit Station Master Rao at Platform 00'));
+        var qTxt = (g.save.quests && g.save.quests.ticketLedger === 1) ? 'Night Mail: Find Stamped Berth Pass in Pantry'
+          : ((g.save.quests && g.save.quests.ticketLedger === 2) ? 'Night Mail: Return Berth Pass to Rao!'
+          : ((g.save.quests && g.save.quests.form16a === 1) ? 'RTI: Find Form 16A in Photocopy Room'
+          : ((g.save.quests && g.save.quests.form16a === 2) ? 'RTI: Return Form 16A to Babu Sharma!'
+          : 'Quests: Rao (Platform 00) • Babu Sharma (RTI Counter #07)')));
         mc.innerHTML = '<h2>PATAL RAILWAY MAP &amp; FAST TRAVEL</h2>' +
-          '<div class="kp-sub">Age ' + g.save.age + 'Y • Abilities: ' +
+          '<div class="kp-sub">Age ' + g.save.age + 'Y • ' +
           (g.save.doubleJump ? 'Double Jump ✓' : 'Double Jump —') + ' | ' +
-          (g.save.railDash ? 'Rail-Dash ✓' : 'Rail-Dash —') + '</div>' +
+          (g.save.railDash ? 'Rail-Dash ✓' : 'Rail-Dash —') + ' | ' +
+          (g.save.doubleStamp ? 'Double-Stamp ✓' : 'Double-Stamp —') + '</div>' +
           '<div class="kp-note">' + qTxt + '</div>';
         (KP.MAP_ROOMS || []).forEach(function (mr) {
           var seen = !!(g.save.unlockedRooms && g.save.unlockedRooms[mr.key]);

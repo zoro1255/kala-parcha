@@ -14,7 +14,8 @@ window.KP = window.KP || {};
     { id: 'maxHp', name: 'Iron Chai Kettle', max: 1, costs: [130], desc: '+30 max HP.' },
     { id: 'shadowSense', name: 'Torn-Edge Sense', max: 1, costs: [150], desc: '+25ms perfect parry + bonus echo karma.' },
     { id: 'railGrip', name: 'Brass Coupler Strap', max: 2, costs: [135, 240], desc: '+15% dash speed & air-dash distance.' },
-    { id: 'chainSense', name: 'Pocket Timetable', max: 1, costs: [145], desc: '+120ms red-flash unparryable warning.' }
+    { id: 'chainSense', name: 'Pocket Timetable', max: 1, costs: [145], desc: '+120ms red-flash unparryable warning.' },
+    { id: 'redTapeResist', name: 'RTI Application', max: 1, costs: [165], desc: '-20% ink whiff cooldown + +15% karma.' }
   ];
 
   KP.TOTKAS = [
@@ -27,7 +28,8 @@ window.KP = window.KP || {};
     { id: 'cement_sole', name: 'Cemented Sole', desc: 'Shrugs off knockback (-45%) on incoming hits.', loc: 'Tribunal (Builder Bhai)' },
     { id: 'grace_chit', name: 'Grace-Mark Chit', desc: '5+ seal CANCELLED detonation restores +15 HP.', loc: 'Tribunal (Exam Invigilator)' },
     { id: 'pralaya_seal', name: 'Pralaya Seal', desc: 'No +1 yr ink whiff penalty; +20% stamp burst.', loc: 'Secret Audit (Pralaya 100+ YRS)' },
-    { id: 'brass_whistle', name: "Guard's Whistle", desc: 'Faster jab recovery (-18% attack duration).', loc: 'Night Train (AC Coach pull-chains)' }
+    { id: 'brass_whistle', name: "Guard's Whistle", desc: 'Faster jab recovery (-18% attack duration).', loc: 'Night Train (AC Coach pull-chains)' },
+    { id: 'carbon_copy', name: 'Carbon Copy', desc: '3rd-hit combo finishers deal +20% bonus dmg.', loc: 'Records Room (1950→1991→2026 index)' }
   ];
 
   KP.MAP_ROOMS = [
@@ -43,9 +45,14 @@ window.KP = window.KP || {};
     { key: 'train:ac', area: 'Night Train', label: 'AC Blackout Coach' },
     { key: 'train:roof', area: 'Night Train', label: 'Coupled Roof Run' },
     { key: 'train:engine', area: 'Night Train', label: 'Engine Cab (Lineman)', boss: 'power_lineman' },
+    { key: 'records:counter', area: 'Records Room', label: 'RTI Counter #07', tapri: { tx: 118, ty: 268 } },
+    { key: 'records:stacks', area: 'Records Room', label: 'Lal-Basta Stacks' },
+    { key: 'records:xerox', area: 'Records Room', label: 'Photocopy Room' },
+    { key: 'records:microfilm', area: 'Records Room', label: 'Microfilm Index' },
+    { key: 'records:basement', area: 'Records Room', label: 'Rusted Almirah Pit' },
+    { key: 'records:vault', area: 'Records Room', label: 'Twin Vault (Notaries)', boss: 'notary_twins' },
     { key: 'annex:hall', area: 'Tribunal', label: 'Tribunal Wing', tapri: { tx: 112, ty: 268 } },
     { key: 'annex:serpent', area: 'Tribunal', label: 'Token Serpent', boss: 'token_serpent' },
-    { key: 'annex:twins', area: 'Tribunal', label: 'Notary Twins', boss: 'notary_twins' },
     { key: 'annex:builder', area: 'Tribunal', label: 'Builder Bhai', boss: 'builder_bhai' },
     { key: 'annex:invigilator', area: 'Tribunal', label: 'Exam Invigilator', boss: 'exam_invigilator' },
     { key: 'annex:auditor', area: 'Tribunal', label: 'Pralaya Auditor (Secret)', boss: 'pralaya_auditor' },
@@ -105,7 +112,7 @@ window.KP = window.KP || {};
           { id: 2, type: 'crow_scout', x: 760, y: 175, patrol: [620, 860] }
         ],
         props: [
-          { kind: 'banner', x: 560, y: 102, text: age >= 60 ? 'SALE: 1996 PRICES' : 'TATKAL EXIT →' },
+          { kind: 'banner', x: 560, y: 102, text: age >= 100 ? 'GEN-3 CHAI  •  RS. 9,500' : (age >= 40 ? "SHARMA-JI: 'BETA KAL AANA'" : 'CHAI + PARLE-G: RS. 10 • NO UDHAR') },
           { kind: 'puddle', x: 410, y: 298, w: 92, dried: age >= 40 },
           { kind: 'pillar', x: 382, y: 118, broken: age >= 30 }
         ],
@@ -147,7 +154,7 @@ window.KP = window.KP || {};
           ],
           puzzle: { kind: 'rangoli', x: 442, y: 204 },
           props: [
-            { kind: 'banner', x: 730, y: 112, text: 'WAITLIST: 4,09,112' }
+            { kind: 'banner', x: 700, y: 108, text: age >= 60 ? 'NO PARKING • PUNCTURE GUARANTEE' : 'WAITLIST: 4,09,112 • CHAPPAL ZONE' }
           ],
           pickups: p.rangoliSolved && save.foundTotkas.indexOf('kalava') < 0 ? [
             { id: 'totka_kalava', kind: 'totka', totkaId: 'kalava', x: 442, y: 180, label: 'KALAVA THREAD' }
@@ -184,6 +191,7 @@ window.KP = window.KP || {};
         tapri: { x: 112, y: 300 },
         doors: [
           { x: 24, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 860, ty: 268, label: '← GULLY' },
+          { x: 654, y: 236, w: 44, h: 64, to: 'records:counter', tx: 78, ty: 268, label: 'RECORDS →' },
           {
             x: 882, y: 224, w: 54, h: 76, to: 'sarkari:yaksha', tx: 76, ty: 268,
             label: sarkariOpen ? 'STAMPED! →' : '30 YR WAIT',
@@ -199,7 +207,7 @@ window.KP = window.KP || {};
         puzzle: { kind: 'sarkari_lever', x: 365, y: 190 },
         props: [
           { kind: 'file_stack', x: 470, y: 300, h: age >= 30 ? 38 : 62 },
-          { kind: 'banner', x: 560, y: 102, text: sarkariOpen ? 'FILE: APPROVED' : 'LUNCH BREAK TILL 2026' }
+          { kind: 'banner', x: 560, y: 102, text: sarkariOpen ? 'AADHAAR + PAN OK — APPROVED' : 'LUNCH BREAK: 1:00–4:30 PM' }
         ],
         pickups: save.foundTotkas.indexOf('nazar_battu') < 0 ? [
           { id: 'totka_nazar', kind: 'totka', totkaId: 'nazar_battu', x: 768, y: 160, label: 'NAZAR BATTU' }
@@ -226,7 +234,7 @@ window.KP = window.KP || {};
         ],
         enemies: [],
         props: [
-          { kind: 'banner', x: 320, y: 98, text: bosses.yaksha ? 'GATE PASSED' : 'TOKEN NO. 001' }
+          { kind: 'banner', x: 320, y: 98, text: bosses.yaksha ? 'GATE PASSED — SERVER BACK' : 'TOKEN 001 • SERVER DOWN' }
         ]
       };
     }
@@ -374,7 +382,7 @@ window.KP = window.KP || {};
         doors: [
           { x: 22, y: 236, w: 42, h: 64, to: 'bazaar:gully', tx: 785, ty: 268, label: '← GULLY' },
           { x: 242, y: 174, w: 44, h: 64, to: 'annex:serpent', tx: 76, ty: 268, label: bosses.token_serpent ? 'SERPENT ✓' : 'TOKEN SERPENT' },
-          { x: 444, y: 174, w: 44, h: 64, to: 'annex:twins', tx: 76, ty: 268, label: bosses.notary_twins ? 'TWINS ✓' : 'NOTARY TWINS' },
+          { x: 444, y: 174, w: 44, h: 64, to: 'records:vault', tx: 76, ty: 268, label: bosses.notary_twins ? 'TWINS ✓' : 'RECORDS VAULT' },
           { x: 646, y: 174, w: 44, h: 64, to: 'train:engine', tx: 76, ty: 268, label: bosses.power_lineman ? 'LINEMAN ✓' : 'TRAIN ENGINE' },
           { x: 342, y: 236, w: 44, h: 64, to: 'annex:builder', tx: 76, ty: 268, label: bosses.builder_bhai ? 'BUILDER ✓' : 'BUILDER BHAI' },
           { x: 546, y: 236, w: 44, h: 64, to: 'annex:invigilator', tx: 76, ty: 268, label: bosses.exam_invigilator ? 'EXAM ✓' : 'INVIGILATOR' },
@@ -411,20 +419,7 @@ window.KP = window.KP || {};
     }
 
     if (roomKey === 'annex:twins') {
-      return {
-        area: 'sarkari', indoor: true, interiorKind: 'court',
-        name: 'Dual Desk — Notary Twins',
-        width: 640, bossRoom: 'notary_twins',
-        solids: [
-          { x: 0, y: 300, w: 640, h: 60 },
-          { x: 248, y: 228, w: 144, h: 12 }
-        ],
-        doors: [
-          { x: 22, y: 236, w: 42, h: 64, to: 'annex:hall', tx: 464, ty: 206, label: '← TRIBUNAL', bossLock: 'notary_twins' }
-        ],
-        enemies: [],
-        props: [{ kind: 'banner', x: 320, y: 96, text: bosses.notary_twins ? 'DUPLICATE APPROVED' : 'DUAL SIGNATURE REQ.' }]
-      };
+      return KP.getRoomDef('records:vault', save);
     }
 
     // ==================== PHASE 4 — AREA 1: NIGHT TRAIN (6 rooms) ====================
@@ -456,7 +451,7 @@ window.KP = window.KP || {};
           { id: 51, type: 'crow_scout', x: 760, y: 168, patrol: [540, 860] }
         ],
         props: [
-          { kind: 'banner', x: 480, y: 98, text: age >= 100 ? '00:00 PRALAYA EXPRESS' : '00:00 TATKAL MAIL — ON TIME: NEVER' }
+          { kind: 'banner', x: 480, y: 98, text: age >= 100 ? '00:00 PRALAYA EXPRESS' : '00:00 TATKAL MAIL • RAC-99' }
         ]
       };
     }
@@ -485,7 +480,7 @@ window.KP = window.KP || {};
           { id: 54, type: 'tt_inspector', x: 760, y: 144, patrol: [710, 820] }
         ],
         props: [
-          { kind: 'banner', x: 480, y: 94, text: 'WAITLIST RAC-99  •  NO STANDING' }
+          { kind: 'banner', x: 480, y: 94, text: 'SIDE LOWER CLAIMED • NO STANDING' }
         ]
       };
     }
@@ -517,7 +512,7 @@ window.KP = window.KP || {};
           { id: 'quest_berth_pass', kind: 'quest', questId: 'berthPass', x: 420, y: 180, label: 'STAMPED BERTH PASS' }
         ] : [],
         props: [
-          { kind: 'banner', x: 480, y: 94, text: 'BOILING WATER ONLY  •  RS. 15' }
+          { kind: 'banner', x: 480, y: 94, text: 'VEG BIRYANI = PULAO • CUTLET RS. 30' }
         ]
       };
     }
@@ -556,7 +551,7 @@ window.KP = window.KP || {};
           { id: 'totka_whistle', kind: 'totka', totkaId: 'brass_whistle', x: 470, y: 178, label: "GUARD'S WHISTLE" }
         ] : [],
         props: [
-          { kind: 'banner', x: 480, y: 92, text: p.trainChainSolved ? 'EMERGENCY STOP RELEASED' : 'PULL CHAINS: 3 → 1 → 2' }
+          { kind: 'banner', x: 480, y: 92, text: p.trainChainSolved ? 'EMERGENCY STOP RELEASED' : 'AC 16°C (BLANKET GAYAB) • 3→1→2' }
         ]
       };
     }
@@ -619,6 +614,201 @@ window.KP = window.KP || {};
 
     if (roomKey === 'annex:lineman') {
       return KP.getRoomDef('train:engine', save);
+    }
+
+    // ==================== PHASE 4 — AREA 2: RECORDS ROOM (6 rooms) ====================
+    if (roomKey === 'records:counter') {
+      return {
+        area: 'records',
+        indoor: true,
+        interiorKind: 'records',
+        name: age >= 100 ? 'RTI Counter #07 — Ash File' : 'Records — RTI Counter #07',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 300, y: 238, w: 140, h: 12 },
+          { x: 520, y: 204, w: 140, h: 12 }
+        ],
+        tapri: { x: 118, y: 300 },
+        npcs: [
+          { id: 'babu_sharma', name: age >= 80 ? 'Babu Sharma (Retd. Ghost)' : 'Babu Sharma', x: 224, y: 300 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'sarkari:lobby', tx: 654, ty: 268, label: '← LOBBY' },
+          {
+            x: 564, y: 140, w: 46, h: 64, to: 'records:vault', tx: 520, ty: 268,
+            label: p.recordsShortcut ? 'VAULT SHORTCUT' : 'SEALED HATCH',
+            locked: !p.recordsShortcut
+          },
+          { x: 892, y: 236, w: 46, h: 64, to: 'records:stacks', tx: 78, ty: 268, label: 'LAL BASTAS →' }
+        ],
+        enemies: [
+          { id: 70, type: 'redtape_ghost', x: 690, y: 258, patrol: [520, 840] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'XEROX RS. 2 • GAZETTED ATTESTATION REQ.' }
+        ]
+      };
+    }
+
+    if (roomKey === 'records:stacks') {
+      return {
+        area: 'records',
+        indoor: true,
+        interiorKind: 'records',
+        name: 'Lal-Basta Stacks',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 238, w: 120, h: 12, label: 'ALMIRAH A-1' },
+          { x: 350, y: 188, w: 140, h: 12, label: 'SEC. 420 FILES' },
+          { x: 560, y: 238, w: 130, h: 12, label: 'ALMIRAH B-9' },
+          { x: 740, y: 196, w: 110, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'records:counter', tx: 852, ty: 268, label: '← RTI COUNTER' },
+          { x: 454, y: 236, w: 46, h: 64, to: 'records:basement', tx: 78, ty: 268, label: 'BASEMENT ↓' },
+          { x: 896, y: 236, w: 44, h: 64, to: 'records:xerox', tx: 78, ty: 268, label: 'XEROX →' }
+        ],
+        enemies: [
+          { id: 71, type: 'redtape_ghost', x: 300, y: 258, patrol: [160, 520] },
+          { id: 72, type: 'stamp_clerk', x: 650, y: 264, patrol: [520, 820] },
+          { id: 73, type: 'redtape_ghost', x: 780, y: 154, patrol: [740, 840] }
+        ],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'LAL BASTA ARCHIVE • DO NOT BEND' }
+        ]
+      };
+    }
+
+    if (roomKey === 'records:xerox') {
+      return {
+        area: 'records',
+        indoor: true,
+        interiorKind: 'records',
+        name: 'Photocopy & Stamp Room',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 190, y: 236, w: 120, h: 12 },
+          { x: 380, y: 200, w: 170, h: 12, label: 'XEROX COUNTER' },
+          { x: 630, y: 236, w: 130, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'records:stacks', tx: 856, ty: 268, label: '← STACKS' },
+          { x: 894, y: 236, w: 46, h: 64, to: 'records:microfilm', tx: 78, ty: 268, label: 'INDEX →' }
+        ],
+        enemies: [
+          { id: 74, type: 'redtape_ghost', x: 440, y: 258, patrol: [260, 620] },
+          { id: 75, type: 'auntie', x: 740, y: 260, patrol: [580, 850] }
+        ],
+        pickups: !save.flags.form16aFound ? [
+          { id: 'quest_form16a', kind: 'quest', questId: 'form16a', x: 465, y: 176, label: 'FORM 16A (ATTESTED)' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: 'TONER LOW • BRING OWN STAPLE PIN' }
+        ]
+      };
+    }
+
+    if (roomKey === 'records:microfilm') {
+      return {
+        area: 'records',
+        indoor: true,
+        interiorKind: 'records',
+        name: 'Microfilm Index — 1950–2026',
+        width: 960,
+        solids: [
+          { x: 0, y: 300, w: 960, h: 60 },
+          { x: 180, y: 236, w: 120, h: 12 },
+          { x: 400, y: 204, w: 140, h: 12 },
+          { x: 630, y: 236, w: 120, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'records:xerox', tx: 852, ty: 268, label: '← XEROX' },
+          {
+            x: 892, y: 236, w: 46, h: 64, to: 'records:vault', tx: 76, ty: 268,
+            label: p.recordsIndexSolved ? 'TWIN VAULT →' : 'INDEX LOCKED',
+            locked: !p.recordsIndexSolved
+          }
+        ],
+        recordCabinets: [
+          { id: 1, x: 240, y: 236, label: '1950' },
+          { id: 2, x: 470, y: 204, label: '1991' },
+          { id: 3, x: 690, y: 236, label: '2026' }
+        ],
+        enemies: [
+          { id: 76, type: 'redtape_ghost', x: 380, y: 258, patrol: [220, 620] },
+          { id: 77, type: 'vetal', x: 760, y: 266, patrol: [620, 860] }
+        ],
+        pickups: p.recordsIndexSolved && save.foundTotkas.indexOf('carbon_copy') < 0 ? [
+          { id: 'totka_carbon', kind: 'totka', totkaId: 'carbon_copy', x: 470, y: 178, label: 'CARBON COPY' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 480, y: 92, text: p.recordsIndexSolved ? 'INDEX APPROVED — VAULT OPEN' : 'FILE ORDER: 1950 → 1991 → 2026' }
+        ]
+      };
+    }
+
+    if (roomKey === 'records:basement') {
+      return {
+        area: 'records',
+        indoor: true,
+        interiorKind: 'records',
+        name: 'Rusted Almirah Pit',
+        width: 720,
+        solids: [
+          { x: 0, y: 300, w: 720, h: 60 },
+          { x: 180, y: 236, w: 120, h: 12 },
+          { x: 380, y: 200, w: 150, h: 12, label: '1996 STASH' }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'records:stacks', tx: 454, ty: 268, label: '↑ STACKS' },
+          {
+            x: 648, y: 236, w: 46, h: 64, to: 'records:counter', tx: 564, ty: 172,
+            label: p.recordsShortcut ? '← COUNTER' : 'SHORTCUT [USE LEVER]',
+            locked: !p.recordsShortcut
+          }
+        ],
+        puzzle: { kind: 'records_lever', x: 560, y: 300 },
+        enemies: [
+          { id: 78, type: 'vetal', x: 310, y: 266, patrol: [180, 520] }
+        ],
+        pickups: !save.flags.recordsStashFound ? [
+          { id: 'stash_nokia', kind: 'karma', amount: 125, flag: 'recordsStashFound', x: 455, y: 176, label: '1996 BILL (+125K)' }
+        ] : [],
+        props: [
+          { kind: 'banner', x: 360, y: 94, text: 'FOUND: NOKIA BILL & SHARMA-JI PEN' }
+        ]
+      };
+    }
+
+    if (roomKey === 'records:vault') {
+      return {
+        area: 'records',
+        indoor: true,
+        interiorKind: 'court',
+        name: 'Twin Vault — Notary Twins',
+        width: 640,
+        bossRoom: 'notary_twins',
+        solids: [
+          { x: 0, y: 300, w: 640, h: 60 },
+          { x: 248, y: 228, w: 144, h: 12 }
+        ],
+        doors: [
+          { x: 22, y: 236, w: 42, h: 64, to: 'records:microfilm', tx: 852, ty: 268, label: '← INDEX', bossLock: 'notary_twins' },
+          {
+            x: 566, y: 236, w: 46, h: 64, to: 'records:counter', tx: 564, ty: 172,
+            label: p.recordsShortcut ? '← COUNTER' : 'HATCH [LOCKED]',
+            locked: !p.recordsShortcut,
+            bossLock: 'notary_twins'
+          }
+        ],
+        enemies: [],
+        props: [
+          { kind: 'banner', x: 320, y: 96, text: bosses.notary_twins ? 'DUPLICATE APPROVED • DOUBLE-STAMP!' : 'NO BLUE INK • DUAL SIGNATURE REQ.' }
+        ]
+      };
     }
 
     if (roomKey === 'annex:builder') {
@@ -721,8 +911,8 @@ window.KP = window.KP || {};
       return {
         chime: !save.flags.metChaiwala,
         lines: [
-          { who: 'chaiwala', name: 'SHARMA-JI (REFLECTION)', tone: 390, text: 'Jhingur! You dove right through the culvert puddle after Kaga! Good news: your great-grandpa\'s Tapri #04 reflection anchored you here.' },
-          { who: 'chaiwala', name: 'SHARMA-JI (REFLECTION)', tone: 390, text: 'Case ' + cn + ': Parry white glints with K (Kavach), dodge red flashes! Stamp Thappa seals and slam U to CANCEL — whiffing U backdates +1 year!' }
+          { who: 'chaiwala', name: 'SHARMA-JI (REFLECTION)', tone: 390, text: 'Jhingur! You dove right through the culvert puddle after Kaga! Good news: great-grandpa\'s Tapri #04 reflection stayed open — cutting chai & Parle-G still Rs. 10!' },
+          { who: 'chaiwala', name: 'SHARMA-JI (REFLECTION)', tone: 390, text: 'Case ' + cn + ': Parry white glints with K/RMB (Kavach), dodge red flashes! Stamp Thappa seals and hit U/MMB to CANCEL — whiffing U backdates +1 year!' }
         ]
       };
     }
@@ -731,7 +921,7 @@ window.KP = window.KP || {};
       return {
         openShop: true,
         lines: [
-          { who: 'engineer', name: 'JUGAAD ENGINEER', tone: 360, text: age >= 60 ? 'Even my goggles rusted across your adjournments, beta. Bring karma — I tune that strainer-blade and brass Kavach rim.' : 'Smart schoolbag salvage! I weld brass rims onto chai-strainers, re-ink court stamps, and tune Haldi vials. Spend karma?' }
+          { who: 'engineer', name: 'JUGAAD ENGINEER', tone: 360, text: age >= 60 ? 'Even my Fevicol dried up across your adjournments, beta! Bring karma — I tune chai-strainers, brass rims & railway straps.' : 'Solid schoolbag salvage! A rubber band, some Fevicol, and pure jugaad — I upgrade Kavach rims, court stamps & Haldi vials. Spend karma?' }
         ]
       };
     }
@@ -741,7 +931,7 @@ window.KP = window.KP || {};
       if (!save.flags.metAuntie) {
         return {
           lines: [
-            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: age >= 50 ? 'Haan bhai, still chasing your great-grandfather\'s lease? Half a century of stalled appeals down below!' : 'Arre, the schoolboy from Tapri #04! Kaga seized your shadow on the dot — every unpaid lease ends up in Chappali\'s grievance stack.' },
+            { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: age >= 50 ? 'Haan bhai, Sharma-ji\'s son cleared UPSC at 21 — you\'re still in Patal chasing a chai lease!' : 'Arre, the schoolboy from Tapri #04! Sharma-ji\'s son already got a government quarter and you\'re losing shadows to crows?' },
             { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'The Rangoli shrine above yields a Kalava thread (+20% karma). Want the Baoli valve bell sequence?',
               choices: [
                 { label: 'Yes, tell me Auntie!', result: 'baoli_hint' },
@@ -753,7 +943,39 @@ window.KP = window.KP || {};
       }
       return {
         lines: [
-          { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Sarkari Door clears after 30 years — adjournments, Tatkal-skip, or the upper-shelf lever!' }
+          { who: 'auntie', name: 'GOSSIP AUNTIE', tone: 510, text: 'Baoli valves go HIGH → MID → LOW (2, 1, 3). And Records Room files go 1950 → 1991 → 2026. Don\'t tell everyone I sent a WhatsApp forward!' }
+        ]
+      };
+    }
+
+    if (npcId === 'babu_sharma') {
+      var qf = save.quests ? save.quests.form16a : 0;
+      if (qf === 2) {
+        return {
+          questTurnIn: 'form16a',
+          lines: [
+            { who: 'babu_sharma', name: age >= 80 ? 'BABU SHARMA (RETD.)' : 'BABU SHARMA', tone: 310,
+              text: age >= 100
+                ? 'A century later and the office printer finally stopped saying PC LOAD LETTER! Take 350 karma — and I\'ll unseal the secret Pralaya Audit chamber in the Tribunal!'
+                : (age >= 40
+                  ? 'Two Pay Commissions passed while you walked from the Xerox Room! Still, Form 16A is attested — take 230 karma.'
+                  : 'Proper photocopy AND attested! Rare sight. Take 150 karma — sort Microfilm Index 1950 → 1991 → 2026 to open the Twin Vault!') }
+          ]
+        };
+      }
+      if (qf >= 3) {
+        return {
+          lines: [
+            { who: 'babu_sharma', name: age >= 80 ? 'BABU SHARMA (RETD.)' : 'BABU SHARMA', tone: 310,
+              text: age >= 100 ? 'Pralaya RTI cleared! Go confront the Auditor in the Tribunal right wing.' : 'Remember: Vault hatch opens once both Notary Twins drop within 6 seconds!' }
+          ]
+        };
+      }
+      return {
+        questStart: 'form16a',
+        lines: [
+          { who: 'babu_sharma', name: age >= 80 ? 'BABU SHARMA (RETD.)' : 'BABU SHARMA', tone: 310,
+            text: age >= 40 ? 'Lunch break just ended... forty years ago! Fetch my attested Form 16A from the Photocopy Room — late files pay bigger karma.' : 'Without attested Form 16A, nothing moves! Grab it from the Photocopy Room (Microfilm Index order: 1950 → 1991 → 2026).' }
         ]
       };
     }

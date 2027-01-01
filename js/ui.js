@@ -108,7 +108,7 @@ window.KP = window.KP || {};
           nimbu_mirchi: 'NM', nazar_battu: 'NB', kalava: 'KL',
           tatkal_token: 'TT', duplicate_seal: 'DS', fuse_wire: 'FW',
           cement_sole: 'CS', grace_chit: 'GC', pralaya_seal: 'PS',
-          brass_whistle: 'BW'
+          brass_whistle: 'BW', carbon_copy: 'CC'
         };
         for (var tk = 0; tk < 3; tk++) {
           var eq = save.equippedTotkas[tk];

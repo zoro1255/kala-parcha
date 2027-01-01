@@ -77,6 +77,23 @@ window.KP = window.KP || {};
 
   // Unified dark side-view pixel-art palettes (matches Martial Hero 2 & GothicVania stone tones!)
   KP.AREA_PALETTES = {
+    records: {
+      early: {
+        skyTop: '#111014', skyBot: '#211c1a', haze: '#382f26',
+        far: '#1a1714', mid: '#26211c', tileTop: '#75684d', tile: '#383026',
+        tileDark: '#171412', accent: '#c83430', lamp: '#e8d48c', blood: '#c8282b'
+      },
+      mid: {
+        skyTop: '#120e12', skyBot: '#29201c', haze: '#453328',
+        far: '#1c1614', mid: '#29201b', tileTop: '#6e5c45', tile: '#332822',
+        tileDark: '#161110', accent: '#c96f3a', lamp: '#e6be70', blood: '#c8242e'
+      },
+      late: {
+        skyTop: '#110a0d', skyBot: '#331719', haze: '#592324',
+        far: '#1d1012', mid: '#291518', tileTop: '#613835', tile: '#2b191b',
+        tileDark: '#130b0d', accent: '#e03e38', lamp: '#eb8860', blood: '#e82032'
+      }
+    },
     train: {
       early: {
         skyTop: '#0d101c', skyBot: '#1d273b', haze: '#334054',
@@ -223,6 +240,7 @@ window.KP = window.KP || {};
       checkpointY: 268,
       doubleJump: false,
       railDash: false,
+      doubleStamp: false,
       upgrades: {
         parryWindow: 0,   // max 2 (+35ms each)
         tikaCap: 0,       // max 2 (+2 max thappa seals)
@@ -233,7 +251,8 @@ window.KP = window.KP || {};
         maxHp: 0,         // max 1 (+30 max HP)
         shadowSense: 0,   // max 1 (wider perfect-parry window + echo bonus)
         railGrip: 0,      // max 2 (+15% dash speed/reach)
-        chainSense: 0     // max 1 (earlier telegraph warning sound/duration)
+        chainSense: 0,    // max 1 (earlier telegraph warning sound/duration)
+        redTapeResist: 0  // max 1 (-20% whiff cooldown + +15% karma gain)
       },
       foundTotkas: [],    // ['nimbu_mirchi', 'nazar_battu', 'kalava']
       equippedTotkas: [], // max 3
@@ -249,16 +268,21 @@ window.KP = window.KP || {};
         diyaAngles: [0, 1, 2, 1],
         trainChainSolved: false,
         trainChainOrder: [],
-        trainShortcut: false
+        trainShortcut: false,
+        recordsIndexSolved: false,
+        recordsIndexOrder: [],
+        recordsShortcut: false
       },
       quests: {
-        ticketLedger: 0 // 0=unstarted, 1=active, 2=hasPass, 3=turnedIn
+        ticketLedger: 0, // 0=unstarted, 1=active, 2=hasPass, 3=turnedIn
+        form16a: 0       // 0=unstarted, 1=active, 2=hasForm, 3=turnedIn
       },
       flags: {
         metChaiwala: false,
         metEngineer: false,
         metAuntie: false,
         metStationMaster: false,
+        metBabuSharma: false,
         introSeen: false,
         touchTutDone: false,
         yakshaBellRung: false,
@@ -268,6 +292,8 @@ window.KP = window.KP || {};
         secretAuditFound: false,
         pralayaClearance: false,
         berthPassFound: false,
+        form16aFound: false,
+        recordsStashFound: false,
         lastHabits: { attacks: 0, parries: 0, dashes: 0 }
       },
       // Corpse shadow-echo left after death
@@ -368,6 +394,7 @@ window.KP = window.KP || {};
   KP.calcKarmaMult = function (save) {
     var m = 1.0;
     if ((save.upgrades.karmaGain || 0) > 0) m += 0.25;
+    if ((save.upgrades.redTapeResist || 0) > 0) m += 0.15;
     if (save.equippedTotkas.indexOf('kalava') >= 0) m += 0.20;
     // Aged world increases risk & reward!
     if (save.age >= 100) m *= 1.6;
